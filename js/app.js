@@ -1,0 +1,807 @@
+import {
+  COLORS,
+  COLOR_LABELS,
+  COLOR_HEX,
+  MAIN_TRACK,
+  STAR_GLOBAL_INDICES,
+  getActiveColors,
+  getTokenCoords,
+  getMovableTokens,
+  createInitialGameState,
+  processDiceRoll,
+  executeTokenMove,
+  chooseBotToken,
+} from './ludo-engine.js';
+import { sound } from './sound.js';
+import { fbService } from './firebase-service.js';
+
+// ==================== APP STATE ====================
+const appState = {
+  mode: 'local', // 'local' | 'bot' | 'online'
+  roomCode: null,
+  roomData: null,
+  gameState: null,
+  isAnimating: false,
+  lastEmoteId: null,
+  setupMode: 'local', // 'local' | 'bot'
+  localPlayerCount: 2,
+  settings: {
+    sound: true,
+    is3D: true,
+    autoMove: true,
+    fastAnim: false,
+  },
+};
+
+// ==================== DOM HELPERS ====================
+const $ = (id) => document.getElementById(id);
+
+function showScreen(screenId) {
+  document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
+  $(screenId).classList.add('active');
+}
+
+function openModal(modalId) {
+  $(modalId).classList.remove('hidden');
+}
+
+function closeModal(modalId) {
+  $(modalId).classList.add('hidden');
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = $('game-toast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+}
+
+function sleep(ms) {
+  return new Promise((res) => setTimeout(res, ms));
+}
+
+// ==================== BOARD GRID BUILDER ====================
+function buildLudoBoardGrid() {
+  const container = $('board-cells');
+  container.innerHTML = '';
+
+  // Map main track [row, col] -> global index
+  const trackMap = new Map();
+  MAIN_TRACK.forEach(([r, c], idx) => trackMap.set(`${r},${c}`, idx));
+
+  // Add the 4 Bases (6x6 each)
+  ['red', 'green', 'blue', 'yellow'].forEach((color) => {
+    const base = document.createElement('div');
+    base.className = `base-zone base-${color}`;
+    const inner = document.createElement('div');
+    inner.className = 'base-inner';
+    for (let i = 0; i < 4; i++) {
+      const spot = document.createElement('div');
+      spot.className = 'base-spot';
+      inner.appendChild(spot);
+    }
+    base.appendChild(inner);
+    container.appendChild(base);
+  });
+
+  // Add Center 3x3 Home
+  const home = document.createElement('div');
+  home.className = 'home-center';
+  container.appendChild(home);
+
+  // Fill remaining track & home-stretch cells
+  for (let r = 0; r < 15; r++) {
+    for (let c = 0; c < 15; c++) {
+      const inTopLeft = r < 6 && c < 6;
+      const inTopRight = r < 6 && c > 8;
+      const inBottomLeft = r > 8 && c < 6;
+      const inBottomRight = r > 8 && c > 8;
+      const inCenter = r >= 6 && r <= 8 && c >= 6 && c <= 8;
+      if (inTopLeft || inTopRight || inBottomLeft || inBottomRight || inCenter) {
+        continue;
+      }
+
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      cell.style.gridRow = r + 1;
+      cell.style.gridColumn = c + 1;
+
+      // Home stretches
+      if (r === 7 && c >= 1 && c <= 5) cell.classList.add('path-red');
+      else if (c === 7 && r >= 1 && r <= 5) cell.classList.add('path-green');
+      else if (r === 7 && c >= 9 && c <= 13) cell.classList.add('path-yellow');
+      else if (c === 7 && r >= 9 && r <= 13) cell.classList.add('path-blue');
+
+      // Start tiles & Star tiles
+      const gIdx = trackMap.get(`${r},${c}`);
+      if (gIdx === 0) {
+        cell.classList.add('start-red');
+        cell.textContent = '★';
+      } else if (gIdx === 13) {
+        cell.classList.add('start-green');
+        cell.textContent = '★';
+      } else if (gIdx === 26) {
+        cell.classList.add('start-yellow');
+        cell.textContent = '★';
+      } else if (gIdx === 39) {
+        cell.classList.add('start-blue');
+        cell.textContent = '★';
+      } else if (STAR_GLOBAL_INDICES.has(gIdx)) {
+        cell.classList.add('safe-star');
+        cell.textContent = '☆';
+      }
+
+      container.appendChild(cell);
+    }
+  }
+}
+
+// ==================== RENDERING ====================
+function renderGame() {
+  const gs = appState.gameState;
+  if (!gs) return;
+
+  const currentColor = gs.activeColors[gs.turnIndex];
+  const currentPlayer = gs.players[currentColor];
+
+  // Top turn banner
+  $('turn-dot').style.background = COLOR_HEX[currentColor];
+  $('turn-text').textContent = `Giliran ${currentPlayer.name} (${COLOR_LABELS[currentColor]})`;
+
+  // Room badge
+  if (appState.mode === 'online' && appState.roomCode) {
+    $('game-room-badge').classList.remove('hidden');
+    $('game-room-code').textContent = appState.roomCode;
+  } else {
+    $('game-room-badge').classList.add('hidden');
+  }
+
+  // Player HUD cards
+  COLORS.forEach((color) => {
+    const hud = $(`hud-${color}`);
+    const p = gs.players[color];
+    if (!p) {
+      hud.classList.add('inactive-seat');
+      hud.classList.remove('active-turn');
+      $(`name-${color}`).textContent = 'Kosong';
+      $(`sub-${color}`).textContent = '-';
+      $(`status-${color}`).textContent = 'Tidak aktif';
+      $(`rank-${color}`).textContent = '';
+      return;
+    }
+
+    hud.classList.remove('inactive-seat');
+    hud.classList.toggle('active-turn', color === currentColor && gs.status === 'playing');
+    $(`name-${color}`).textContent = p.name + (p.isBot ? ' 🤖' : '');
+    $(`sub-${color}`).textContent = `${p.finishedCount}/4 Selesai`;
+    $(`rank-${color}`).textContent = p.rank ? `#${p.rank}` : '';
+
+    if (p.rank) {
+      $(`status-${color}`).textContent = `Selesai Juara ${p.rank}!`;
+    } else if (color === currentColor) {
+      $(`status-${color}`).textContent =
+        gs.phase === 'ROLL' ? 'Lempar dadu...' : 'Pilih pion!';
+    } else {
+      $(`status-${color}`).textContent = 'Menunggu';
+    }
+  });
+
+  // Dice state
+  $('dice-cube').setAttribute('data-value', String(gs.diceValue || 1));
+  const isHumanTurn = canLocalUserAct();
+  $('btn-roll-dice').disabled = !(isHumanTurn && gs.phase === 'ROLL' && !appState.isAnimating);
+  $('dice-hint').textContent = isHumanTurn
+    ? gs.phase === 'ROLL'
+      ? 'Tekan Spasi atau klik dadu'
+      : 'Klik pion yang berkedip'
+    : `Menunggu ${currentPlayer.name}...`;
+
+  renderTokens();
+
+  // Check Victory
+  if (gs.status === 'finished') {
+    showVictoryModal(gs);
+  }
+}
+
+function renderTokens() {
+  const gs = appState.gameState;
+  const layer = $('board-tokens');
+  layer.innerHTML = '';
+
+  const currentColor = gs.activeColors[gs.turnIndex];
+  const isHumanTurn = canLocalUserAct();
+  const movableSet =
+    isHumanTurn && gs.phase === 'MOVE' && !appState.isAnimating
+      ? new Set(getMovableTokens(gs.players[currentColor].tokens, gs.diceValue))
+      : new Set();
+
+  // Group tokens by coordinate key to apply clean stacking offsets
+  const cellGroups = new Map();
+  gs.activeColors.forEach((color) => {
+    const p = gs.players[color];
+    p.tokens.forEach((step, idx) => {
+      const [r, c] = getTokenCoords(color, idx, step);
+      const key = `${r.toFixed(2)},${c.toFixed(2)}`;
+      if (!cellGroups.has(key)) cellGroups.set(key, []);
+      cellGroups.get(key).push({ color, idx, step, r, c });
+    });
+  });
+
+  cellGroups.forEach((group) => {
+    const count = group.length;
+    group.forEach((item, stackIdx) => {
+      const tokenEl = document.createElement('div');
+      tokenEl.className = `token color-${item.color}`;
+      tokenEl.id = `token-${item.color}-${item.idx}`;
+
+      const isMovable = item.color === currentColor && movableSet.has(item.idx);
+      if (isMovable) {
+        tokenEl.classList.add('movable');
+        tokenEl.setAttribute('role', 'button');
+        tokenEl.setAttribute('tabindex', '0');
+        tokenEl.setAttribute('aria-label', `Jalankan pion ${COLOR_LABELS[item.color]} ${item.idx + 1}`);
+        tokenEl.addEventListener('click', () => handleTokenClick(item.color, item.idx));
+        tokenEl.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            handleTokenClick(item.color, item.idx);
+          }
+        });
+      }
+
+      // Compute percentage position on 15x15 grid
+      let offsetX = 0;
+      let offsetY = 0;
+      let scale = 1;
+      if (count > 1) {
+        const angle = (stackIdx / count) * Math.PI * 2;
+        offsetX = Math.cos(angle) * 1.1;
+        offsetY = Math.sin(angle) * 1.1;
+        scale = 0.82;
+      }
+
+      const leftPct = ((item.c + 0.5) / 15) * 100 + offsetX;
+      const topPct = ((item.r + 0.5) / 15) * 100 + offsetY;
+      tokenEl.style.left = `${leftPct}%`;
+      tokenEl.style.top = `${topPct}%`;
+      if (scale !== 1) {
+        tokenEl.style.width = `calc(var(--board-size) / 15 * ${0.78 * scale})`;
+        tokenEl.style.height = `calc(var(--board-size) / 15 * ${0.78 * scale})`;
+      }
+
+      const body = document.createElement('div');
+      body.className = 'token-body';
+      tokenEl.appendChild(body);
+      layer.appendChild(tokenEl);
+    });
+  });
+}
+
+function canLocalUserAct() {
+  const gs = appState.gameState;
+  if (!gs || gs.status !== 'playing') return false;
+  const currentColor = gs.activeColors[gs.turnIndex];
+  const player = gs.players[currentColor];
+  if (player.isBot) return false;
+  if (appState.mode === 'online') {
+    return player.uid === fbService.uid;
+  }
+  return true;
+}
+
+// ==================== GAME ACTIONS ====================
+async function handleRollDice() {
+  if (appState.isAnimating || !canLocalUserAct()) return;
+  const gs = appState.gameState;
+  if (gs.phase !== 'ROLL') return;
+
+  await performDiceRoll();
+}
+
+async function performDiceRoll() {
+  const gs = appState.gameState;
+  appState.isAnimating = true;
+  $('btn-roll-dice').disabled = true;
+
+  const diceEl = $('dice-cube');
+  diceEl.classList.add('rolling');
+  sound.roll();
+
+  await sleep(appState.settings.fastAnim ? 340 : 580);
+  diceEl.classList.remove('rolling');
+
+  const rolled = Math.floor(Math.random() * 6) + 1;
+  const result = processDiceRoll(gs, rolled);
+  diceEl.setAttribute('data-value', String(rolled));
+  showToast(gs.lastEvent);
+
+  appState.isAnimating = false;
+  await syncOnlineStateIfNeeded();
+  renderGame();
+
+  // Auto-move if only 1 valid move & enabled for human player
+  const currentColor = gs.activeColors[gs.turnIndex];
+  const currentPlayer = gs.players[currentColor];
+
+  if (result.outcome === 'CAN_MOVE') {
+    if (currentPlayer.isBot) {
+      await sleep(appState.settings.fastAnim ? 250 : 480);
+      const chosen = chooseBotToken(gs, currentColor);
+      if (chosen !== null) await performTokenMove(currentColor, chosen);
+    } else if (
+      appState.settings.autoMove &&
+      result.movable.length === 1 &&
+      canLocalUserAct()
+    ) {
+      await sleep(220);
+      await performTokenMove(currentColor, result.movable[0]);
+    }
+  } else {
+    // Turn passed to next player; check if next player is Bot
+    maybeTriggerBotTurn();
+  }
+}
+
+async function handleTokenClick(color, tokenIdx) {
+  if (appState.isAnimating || !canLocalUserAct()) return;
+  const gs = appState.gameState;
+  if (gs.phase !== 'MOVE') return;
+  if (gs.activeColors[gs.turnIndex] !== color) return;
+
+  await performTokenMove(color, tokenIdx);
+}
+
+async function performTokenMove(color, tokenIdx) {
+  const gs = appState.gameState;
+  appState.isAnimating = true;
+
+  const oldStep = gs.players[color].tokens[tokenIdx];
+  const outcome = executeTokenMove(gs, color, tokenIdx);
+  if (!outcome) {
+    appState.isAnimating = false;
+    return;
+  }
+
+  // Step-by-step hop animation
+  const stepDelay = appState.settings.fastAnim ? 65 : 135;
+  if (oldStep === -1) {
+    sound.step();
+    renderTokens();
+    await sleep(stepDelay);
+  } else {
+    for (let s = oldStep + 1; s <= outcome.newStep; s++) {
+      // Temporarily set step for visual hop
+      const saved = gs.players[color].tokens[tokenIdx];
+      gs.players[color].tokens[tokenIdx] = s;
+      renderTokens();
+      const el = $(`token-${color}-${tokenIdx}`);
+      if (el) el.classList.add('hopping');
+      sound.step();
+      await sleep(stepDelay);
+      gs.players[color].tokens[tokenIdx] = saved;
+    }
+  }
+
+  if (outcome.captured.length > 0) sound.capture();
+  if (outcome.reachedHome) sound.home();
+  if (outcome.gameFinished) sound.win();
+
+  showToast(gs.lastEvent);
+  appState.isAnimating = false;
+
+  await syncOnlineStateIfNeeded();
+  renderGame();
+
+  if (gs.status === 'playing') {
+    maybeTriggerBotTurn();
+  }
+}
+
+async function maybeTriggerBotTurn() {
+  const gs = appState.gameState;
+  if (!gs || gs.status !== 'playing' || appState.mode !== 'bot') return;
+  const currentColor = gs.activeColors[gs.turnIndex];
+  const player = gs.players[currentColor];
+  if (player.isBot && gs.phase === 'ROLL' && !appState.isAnimating) {
+    await sleep(appState.settings.fastAnim ? 300 : 600);
+    await performDiceRoll();
+  }
+}
+
+async function syncOnlineStateIfNeeded() {
+  if (appState.mode === 'online' && appState.roomCode) {
+    try {
+      await fbService.updateGameState(appState.roomCode, appState.gameState);
+    } catch (err) {
+      showToast('Gagal sinkronisasi Firebase: ' + err.message);
+    }
+  }
+}
+
+function showVictoryModal(gs) {
+  const list = $('podium-list');
+  list.innerHTML = '';
+  const medals = ['🥇 Juara 1', '🥈 Juara 2', '🥉 Juara 3', '🎖️ Juara 4'];
+  gs.winners.forEach((color, i) => {
+    const p = gs.players[color];
+    const row = document.createElement('div');
+    row.className = 'podium-row';
+    row.innerHTML = `<span>${medals[i] || `#${i + 1}`}</span><span style="color:${COLOR_HEX[color]}">${p.name}</span>`;
+    list.appendChild(row);
+  });
+  openModal('modal-victory');
+}
+
+// ==================== LOCAL & BOT SETUP ====================
+function openLocalSetup(mode) {
+  appState.setupMode = mode;
+  $('setup-modal-title').textContent =
+    mode === 'bot' ? '🤖 Pengaturan Lawan Bot' : '🎮 Pengaturan Pass & Play';
+  renderLocalNameInputs();
+  openModal('modal-setup');
+}
+
+function renderLocalNameInputs() {
+  const container = $('local-names-container');
+  container.innerHTML = '';
+  const colors = getActiveColors(appState.localPlayerCount);
+  const myNick = $('input-nickname').value.trim() || 'Pemain 1';
+
+  colors.forEach((color, idx) => {
+    const row = document.createElement('div');
+    row.className = 'name-row';
+    const isBot = appState.setupMode === 'bot' && idx > 0;
+    const defaultName =
+      idx === 0 ? myNick : isBot ? `Bot ${COLOR_LABELS[color]}` : `Pemain ${idx + 1}`;
+    row.innerHTML = `
+      <span style="color:${COLOR_HEX[color]}; font-weight:700; width:70px;">${COLOR_LABELS[color]}</span>
+      <input type="text" data-color="${color}" value="${defaultName}" ${isBot ? 'disabled' : ''} maxlength="16" />
+    `;
+    container.appendChild(row);
+  });
+}
+
+function startLocalOrBotGame() {
+  const colors = getActiveColors(appState.localPlayerCount);
+  const inputs = $('local-names-container').querySelectorAll('input');
+  const playersConfig = colors.map((color, idx) => ({
+    color,
+    name: inputs[idx].value.trim() || COLOR_LABELS[color],
+    isBot: appState.setupMode === 'bot' && idx > 0,
+    uid: null,
+  }));
+
+  appState.mode = appState.setupMode;
+  appState.roomCode = null;
+  appState.gameState = createInitialGameState(playersConfig);
+
+  closeModal('modal-setup');
+  showScreen('screen-game');
+  renderGame();
+  showToast('Permainan dimulai!');
+}
+
+// ==================== ONLINE MABAR (FIREBASE) ====================
+async function handleCreateRoom() {
+  const btn = $('btn-create-room');
+  const nick = $('input-nickname').value.trim() || 'Host';
+  btn.disabled = true;
+  btn.textContent = 'Membuat...';
+  try {
+    const code = await fbService.createRoom(nick);
+    enterOnlineRoom(code);
+  } catch (err) {
+    console.error('Create room error:', err);
+    alert(`Gagal membuat room (${err.code || 'error'}): ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<span class="plus" aria-hidden="true">＋</span> Buat Room Baru';
+  }
+}
+
+async function handleJoinRoom() {
+  const code = $('input-room-code').value.trim().toUpperCase();
+  if (code.length < 4) {
+    alert('Masukkan kode room yang valid.');
+    return;
+  }
+  const btn = $('btn-join-room');
+  const nick = $('input-nickname').value.trim() || 'Pemain';
+  btn.disabled = true;
+  btn.textContent = 'Gabung...';
+  try {
+    await fbService.joinRoom(code, nick);
+    enterOnlineRoom(code);
+  } catch (err) {
+    console.error('Join room error:', err);
+    alert(`Gagal gabung room (${err.code || 'error'}): ${err.message}`);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Gabung';
+  }
+}
+
+function enterOnlineRoom(code) {
+  appState.mode = 'online';
+  appState.roomCode = code;
+  $('display-room-code').textContent = code;
+  showScreen('screen-room');
+
+  fbService.subscribeRoom(code, (room) => {
+    if (!room) {
+      alert('Room telah ditutup.');
+      leaveToLobby();
+      return;
+    }
+    appState.roomData = room;
+
+    // Handle quick emotes
+    if (room.emote && room.emote.id !== appState.lastEmoteId) {
+      appState.lastEmoteId = room.emote.id;
+      $('emote-feed').textContent = `${room.emote.sender}: ${room.emote.msg}`;
+      sound.emote();
+    }
+
+    if (room.status === 'playing' && room.gameState) {
+      appState.gameState = room.gameState;
+      // RTDB membuang array kosong, pastikan winners selalu array.
+      appState.gameState.winners = appState.gameState.winners || [];
+      if (!$('screen-game').classList.contains('active')) {
+        showScreen('screen-game');
+      }
+      renderGame();
+    } else {
+      renderWaitingRoom(room);
+    }
+  });
+}
+
+function renderWaitingRoom(room) {
+  const isHost = room.hostUid === fbService.uid;
+  $('room-host-controls').classList.toggle('hidden', !isHost);
+  $('btn-start-online').classList.toggle('hidden', !isHost);
+
+  document.querySelectorAll('#room-player-count-group .pill-btn').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.count) === (room.maxPlayers || 4));
+  });
+
+  const seatsList = Object.values(room.seats || {}).sort((a, b) => a.joinedAt - b.joinedAt);
+  const colors = getActiveColors(Math.max(2, seatsList.length));
+  const slotsEl = $('room-slots');
+  slotsEl.innerHTML = '';
+
+  const maxP = room.maxPlayers || 4;
+  for (let i = 0; i < maxP; i++) {
+    const seat = seatsList[i];
+    const color = colors[i] || COLORS[i];
+    const div = document.createElement('div');
+    div.className = 'room-slot';
+    if (seat) {
+      const hostTag = seat.uid === room.hostUid ? ' (Host)' : '';
+      div.innerHTML = `
+        <div class="slot-left">
+          <span class="slot-dot" style="background:${COLOR_HEX[color]}"></span>
+          <strong>${seat.name}${hostTag}</strong>
+        </div>
+        <span class="slot-badge ${seat.ready ? 'ready' : ''}">${seat.ready ? 'Siap ✓' : 'Menunggu'}</span>
+      `;
+    } else {
+      div.innerHTML = `
+        <div class="slot-left">
+          <span class="slot-dot" style="background:#475569"></span>
+          <span style="color:#94a3b8">Slot Kosong</span>
+        </div>
+        <span class="slot-badge">Terbuka</span>
+      `;
+    }
+    slotsEl.appendChild(div);
+  }
+
+  const mySeat = room.seats?.[fbService.uid];
+  $('btn-toggle-ready').textContent = mySeat?.ready ? 'Batal Siap' : 'Siap Main';
+  $('room-wait-hint').textContent =
+    seatsList.length < 2
+      ? 'Bagikan kode room ke teman. Minimal 2 pemain untuk mulai.'
+      : isHost
+      ? 'Semua siap? Klik Mulai Permainan!'
+      : 'Menunggu Host memulai permainan...';
+}
+
+async function leaveToLobby() {
+  if (appState.mode === 'online' && appState.roomCode) {
+    await fbService.leaveRoom(appState.roomCode);
+  }
+  appState.roomCode = null;
+  appState.roomData = null;
+  appState.gameState = null;
+  closeModal('modal-victory');
+  showScreen('screen-lobby');
+}
+
+// ==================== SETTINGS & FIREBASE MODAL ====================
+function applySettings() {
+  sound.enabled = appState.settings.sound;
+  $('btn-toggle-sound').textContent = appState.settings.sound ? 'Suara: On' : 'Suara: Off';
+  const wrapper = $('board-3d-wrapper');
+  wrapper.classList.toggle('tilt-3d', appState.settings.is3D);
+  wrapper.classList.toggle('flat-2d', !appState.settings.is3D);
+  $('btn-toggle-3d').textContent = appState.settings.is3D ? 'Mode 3D' : 'Mode 2D';
+}
+
+// ==================== EVENT WIRING ====================
+function init() {
+  buildLudoBoardGrid();
+  applySettings();
+  // Pre-warm Firebase SDK + anonymous auth in background so Create/Join Room is instant
+  fbService.init().catch(() => {});
+
+  const savedNick = localStorage.getItem('ludo_nickname');
+  if (savedNick) $('input-nickname').value = savedNick;
+  $('input-nickname').addEventListener('change', (e) => {
+    localStorage.setItem('ludo_nickname', e.target.value.trim() || 'Pemain 1');
+  });
+
+  // Mobile menu toggle
+  const mobileMenuBtn = $('btn-mobile-menu');
+  const topActions = $('top-actions');
+  if (mobileMenuBtn && topActions) {
+    mobileMenuBtn.addEventListener('click', () => {
+      const isOpen = topActions.classList.toggle('open');
+      mobileMenuBtn.setAttribute('aria-expanded', String(isOpen));
+    });
+  }
+
+  // Lightweight interactive 3D board preview (pointer tilt + click-to-roll preview die)
+  const boardStage = $('board-stage');
+  const previewTilt = $('preview-3d-tilt');
+  if (boardStage && previewTilt && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    boardStage.addEventListener('pointermove', (e) => {
+      const rect = boardStage.getBoundingClientRect();
+      const nx = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+      const ny = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+      previewTilt.style.transform = `rotateY(${(nx * 10).toFixed(1)}deg) rotateX(${(-ny * 8).toFixed(1)}deg)`;
+    });
+    boardStage.addEventListener('pointerleave', () => {
+      previewTilt.style.transform = '';
+    });
+  }
+
+  const previewDieBtn = $('preview-die-btn');
+  const previewCube = $('preview-dice-cube');
+  if (previewDieBtn && previewCube) {
+    previewDieBtn.addEventListener('click', () => {
+      previewCube.classList.add('rolling');
+      sound.roll();
+      setTimeout(() => {
+        previewCube.classList.remove('rolling');
+        previewCube.setAttribute('data-value', String(Math.floor(Math.random() * 6) + 1));
+      }, 420);
+    });
+  }
+
+  // Lobby buttons
+  $('btn-play-local').addEventListener('click', () => openLocalSetup('local'));
+  $('btn-play-bot').addEventListener('click', () => openLocalSetup('bot'));
+  $('btn-create-room').addEventListener('click', handleCreateRoom);
+  $('btn-join-room').addEventListener('click', handleJoinRoom);
+
+  // Local setup modal
+  document.querySelectorAll('#local-count-group .pill-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('#local-count-group .pill-btn').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      appState.localPlayerCount = Number(btn.dataset.count);
+      renderLocalNameInputs();
+    });
+  });
+  $('btn-start-local').addEventListener('click', startLocalOrBotGame);
+
+  // Waiting room buttons
+  $('btn-copy-code').addEventListener('click', () => {
+    navigator.clipboard?.writeText(appState.roomCode || '');
+    $('btn-copy-code').textContent = 'Tersalin!';
+    setTimeout(() => ($('btn-copy-code').textContent = 'Salin Kode'), 1500);
+  });
+  $('btn-leave-room').addEventListener('click', leaveToLobby);
+  $('btn-toggle-ready').addEventListener('click', async () => {
+    const myReady = appState.roomData?.seats?.[fbService.uid]?.ready;
+    await fbService.setReady(appState.roomCode, !myReady);
+  });
+  document.querySelectorAll('#room-player-count-group .pill-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      fbService.setMaxPlayers(appState.roomCode, Number(btn.dataset.count));
+    });
+  });
+  $('btn-start-online').addEventListener('click', async () => {
+    try {
+      await fbService.startOnlineGame(appState.roomCode, appState.roomData);
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+
+  // Game Arena controls
+  $('btn-roll-dice').addEventListener('click', handleRollDice);
+  $('dice-scene').addEventListener('click', handleRollDice);
+  $('dice-scene').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handleRollDice();
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      document.querySelectorAll('.modal:not(.hidden)').forEach((m) => m.classList.add('hidden'));
+      return;
+    }
+    if (e.code === 'Space' && $('screen-game').classList.contains('active')) {
+      const activeTag = document.activeElement?.tagName;
+      if (activeTag !== 'BUTTON' && activeTag !== 'INPUT') {
+        e.preventDefault();
+        handleRollDice();
+      }
+    }
+  });
+  $('btn-exit-game').addEventListener('click', leaveToLobby);
+  $('btn-victory-lobby').addEventListener('click', leaveToLobby);
+
+  $('btn-toggle-3d').addEventListener('click', () => {
+    appState.settings.is3D = !appState.settings.is3D;
+    $('opt-3d').checked = appState.settings.is3D;
+    applySettings();
+  });
+  $('btn-toggle-sound').addEventListener('click', () => {
+    appState.settings.sound = !appState.settings.sound;
+    $('opt-sound').checked = appState.settings.sound;
+    applySettings();
+  });
+
+  // Emotes
+  document.querySelectorAll('.emote-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const msg = btn.dataset.msg;
+      const nick = $('input-nickname').value.trim() || 'Pemain';
+      if (appState.mode === 'online' && appState.roomCode) {
+        fbService.sendEmote(appState.roomCode, nick, msg);
+      } else {
+        $('emote-feed').textContent = `${nick}: ${msg}`;
+        sound.emote();
+      }
+    });
+  });
+
+  // Rules & Settings Modals
+  $('btn-rules-lobby').addEventListener('click', () => openModal('modal-rules'));
+  $('btn-rules-game').addEventListener('click', () => openModal('modal-rules'));
+  $('btn-settings-lobby').addEventListener('click', () => openModal('modal-settings'));
+  $('btn-settings-game').addEventListener('click', () => openModal('modal-settings'));
+
+  $('opt-sound').addEventListener('change', (e) => {
+    appState.settings.sound = e.target.checked;
+    applySettings();
+  });
+  $('opt-3d').addEventListener('change', (e) => {
+    appState.settings.is3D = e.target.checked;
+    applySettings();
+  });
+  $('opt-automove').addEventListener('change', (e) => {
+    appState.settings.autoMove = e.target.checked;
+  });
+  $('opt-fast').addEventListener('change', (e) => {
+    appState.settings.fastAnim = e.target.checked;
+  });
+
+  // Generic modal close buttons & backdrops
+  document.querySelectorAll('[data-close]').forEach((btn) => {
+    btn.addEventListener('click', () => closeModal(btn.dataset.close));
+  });
+  document.querySelectorAll('.modal-backdrop').forEach((bd) => {
+    bd.addEventListener('click', () => bd.closest('.modal').classList.add('hidden'));
+  });
+}
+
+init();
