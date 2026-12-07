@@ -19,10 +19,11 @@
 }
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; }
+html { scroll-behavior: smooth; overflow-x: hidden; width: 100%; }
 
 body {
   margin: 0;
+  width: 100%;
   min-height: 100vh;
   overflow-x: hidden;
   background:
@@ -1108,19 +1109,37 @@ h1 span {
 }
 
 @media (max-width: 680px) {
-  .app-shell { width: calc(100% - 20px); margin-top: 10px; }
-  .topbar { min-height: 64px; padding: 9px 12px; }
-  .brand { gap: 9px; }
-  .brand-mark { width: 35px; height: 35px; }
-  .brand-name { font-size: 17px; }
-  .brand-name b { font-size: 19px; }
+  /* Lock Lobby to 1 single screen with ZERO scrollbars */
+  #screen-lobby.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    overflow: hidden;
+  }
+
+  .app-shell {
+    width: calc(100% - 16px);
+    height: 100%;
+    margin: 0 auto;
+    padding: 8px 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+
+  .topbar { min-height: 52px; padding: 6px 10px; border-radius: 12px; flex-shrink: 0; }
+  .brand { gap: 8px; }
+  .brand-mark { width: 32px; height: 32px; }
+  .brand-mark img { width: 22px; height: 22px; }
+  .brand-name { font-size: 15px; }
+  .brand-name b { font-size: 17px; }
   .brand-pixels { display: none; }
   .top-actions {
     display: none;
     position: absolute;
-    top: 70px;
+    top: 58px;
     right: 0;
-    z-index: 15;
+    z-index: 25;
     flex-direction: column;
     align-items: stretch;
     padding: 10px;
@@ -1131,49 +1150,152 @@ h1 span {
   }
   .top-actions.open { display: flex; }
   .nav-button { text-align: left; }
-  .mobile-menu { display: block; }
-  .hero-grid { padding: 30px 5px 22px; gap: 18px; }
-  .eyebrow { font-size: 7px; margin-bottom: 14px; }
-  h1 { font-size: clamp(36px, 10vw, 52px); letter-spacing: -2.5px; }
-  .hero-copy { font-size: 14px; margin: 14px 0 20px; }
-  .online-card { padding: 15px 13px 12px; }
-  .online-title-wrap h2 { font-size: 18px; }
-  .realtime-tag { font-size: 7px; padding: 5px 6px; }
-  .room-actions { grid-template-columns: 1fr; }
-  .join-group { min-height: 45px; }
-  .button-gold { min-height: 47px; }
-  .mode-grid { gap: 8px; }
-  .mode-card { min-height: 72px; padding: 9px; gap: 7px; }
-  .mode-icon { width: 35px; height: 35px; flex-basis: 35px; }
-  .mode-copy strong { font-size: 11px; }
-  .mode-copy small { font-size: 9px; }
-  .mode-arrow { font-size: 23px; }
-  .hero-note { font-size: 9px; }
-  .scene-label { font-size: 7px; }
-  .board-stage { height: min(98vw, 390px); }
-  .floating-chip { font-size: 6px; padding: 7px; }
-  .visual-caption { font-size: 6px; }
-  .bottom-status { gap: 8px; font-size: 9px; }
-  .pixel-cluster { font-size: 17px; }
-  .btn-small, .emote-btn, .pill-btn { min-height: 44px; }
+  .mobile-menu { display: block; min-width: 38px; min-height: 38px; padding: 6px 9px; }
+
+  .hero-grid {
+    padding: 8px 2px 4px;
+    gap: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: 0;
+  }
+  .hero-content { width: 100%; max-width: 100%; min-width: 0; }
+  .eyebrow, .hero-note, .visual-column, .bottom-status { display: none; }
+
+  h1 { font-size: clamp(28px, 8.5vw, 38px); letter-spacing: -1.5px; }
+  .hero-copy { font-size: 12.5px; margin: 6px 0 10px; line-height: 1.4; }
+  .player-field { margin-bottom: 10px; }
+  .player-field label { font-size: 12px; margin-bottom: 4px; }
+  .input-shell { height: 42px; padding: 0 12px; }
+  .input-shell input { font-size: 14px; }
+
+  .online-card { padding: 12px 12px 10px; border-radius: 14px; }
+  .online-title-wrap h2 { font-size: 16px; }
+  .realtime-tag { font-size: 7px; padding: 4px 6px; }
+  .online-card > p { font-size: 11.5px; margin: 6px 0 10px; }
+  .room-actions { grid-template-columns: 1fr; gap: 8px; }
+  .button { min-height: 40px; font-size: 13px; }
+  .button-gold { min-height: 42px; }
+  .join-group { min-height: 40px; }
+  .online-foot { margin-top: 8px; }
+
+  .mode-grid { gap: 8px; margin-top: 10px; }
+  .mode-card { min-height: 58px; padding: 8px 10px; gap: 8px; }
+  .mode-icon { width: 32px; height: 32px; flex-basis: 32px; font-size: 18px; }
+  .mode-copy strong { font-size: 12px; }
+  .mode-copy small { font-size: 10px; }
+  .mode-arrow { font-size: 20px; }
 
   /* Waiting Room mobile */
-  #screen-room { padding: 12px; }
-  .room-card { padding: 18px 14px; }
-  .room-slots { grid-template-columns: 1fr; gap: 10px; }
-  .room-header h2 { font-size: 1.1rem; }
-  .code-highlight { font-size: 0.95rem; letter-spacing: 2px; }
+  #screen-room { padding: 10px; height: 100dvh; overflow-y: auto; }
+  .room-card { padding: 16px 12px; }
+  .room-slots { grid-template-columns: 1fr; gap: 8px; }
+  .room-header h2 { font-size: 1.05rem; }
+  .code-highlight { font-size: 0.9rem; letter-spacing: 2px; }
   .room-footer-actions { width: 100%; }
   .room-footer-actions .button { flex: 1; }
 
-  /* Game Arena mobile */
-  :root { --board-size: min(90vw, 52vh, 420px); }
-  .game-topbar { padding: 8px 12px; }
-  .arena-layout { padding: 8px 10px; gap: 10px; }
-  .side-panels { display: grid; grid-template-columns: 1fr 1fr; width: 100%; gap: 8px; }
-  .player-hud { padding: 9px; }
-  .dice-dock { grid-column: 1 / -1; padding: 12px; }
-  .emote-bar { padding: 8px 12px; flex-direction: column; align-items: stretch; gap: 6px; }
+  /* Lock Game Arena to 1 single screen with ZERO scrollbars */
+  :root { --board-size: min(88vw, 44dvh, 360px); }
+  #screen-game.active {
+    height: 100dvh;
+    max-height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .game-topbar {
+    padding: 6px 8px;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .topbar-left, .topbar-right { gap: 4px; }
+  .btn-small { min-height: 32px; padding: 4px 8px; font-size: 11px; border-radius: 7px; }
+  .room-badge { font-size: 11px; padding: 4px 8px; }
+  .turn-banner { padding: 4px 10px; font-size: 12px; width: 100%; justify-content: center; order: 3; }
+
+  .arena-layout {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-evenly;
+    align-items: stretch;
+    padding: 4px 8px;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  .side-panels {
+    height: auto;
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    width: 100%;
+    min-width: 0;
+  }
+  .left-panels { order: 1; }
+  .arena-board-stage { order: 2; flex-shrink: 0; }
+  .right-panels { order: 3; }
+
+  .board-bezel {
+    padding: 6px;
+    border-radius: 14px;
+    border-width: 2px;
+    box-shadow: 0 8px 0 #091229, 0 14px 24px rgba(0, 0, 0, 0.55);
+  }
+
+  .player-hud {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 5px 8px;
+    border-radius: 10px;
+  }
+  .player-hud.inactive-seat { display: none; }
+  .hud-header { gap: 6px; }
+  .hud-avatar { font-size: 1rem; }
+  .hud-name { font-size: 11px; }
+  .hud-sub { font-size: 10px; }
+  .hud-status { display: none; }
+
+  .dice-dock {
+    width: 100%;
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+    padding: 6px 10px;
+    gap: 10px;
+    border-radius: 12px;
+  }
+  .dice-dock .dice-scene { width: 46px; height: 46px; flex-shrink: 0; }
+  .dice-dock .dice-face { width: 46px; height: 46px; padding: 6px; border-radius: 9px; }
+  .dice-dock .pip { width: 7px; height: 7px; }
+  .dice-dock .face-1 .pip { width: 10px; height: 10px; }
+  .dice-dock .face-1 { transform: rotateY(0deg) translateZ(23px); }
+  .dice-dock .face-2 { transform: rotateY(90deg) translateZ(23px); }
+  .dice-dock .face-3 { transform: rotateX(90deg) translateZ(23px); }
+  .dice-dock .face-4 { transform: rotateX(-90deg) translateZ(23px); }
+  .dice-dock .face-5 { transform: rotateY(-90deg) translateZ(23px); }
+  .dice-dock .face-6 { transform: rotateY(180deg) translateZ(23px); }
+  .dice-dock .btn-roll { width: auto; flex: 1; min-height: 40px; padding: 6px 10px; font-size: 13px; }
+  .dice-hint { display: none; }
+
+  .emote-bar {
+    padding: 5px 8px;
+    flex-direction: row;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .emote-feed { display: none; }
+  .emote-buttons { width: 100%; justify-content: flex-start; }
+  .emote-btn { min-height: 32px; padding: 4px 8px; font-size: 11px; }
 }
 
 @media (max-width: 440px) {
