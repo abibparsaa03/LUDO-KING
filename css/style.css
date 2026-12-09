@@ -130,10 +130,19 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
   animation: stepPop8Bit 0.35s steps(4) both;
 }
 
+.splash-8bit-logo {
+  width: 68px;
+  height: 68px;
+  display: grid;
+  place-items: center;
+  background: #0d0821;
+  border: 3px solid #fff3d6;
+  box-shadow: 4px 4px 0 #0d0821;
+}
+
 .splash-8bit-pawns {
   display: flex;
   gap: 12px;
-  margin-bottom: 4px;
 }
 
 .p8 {
@@ -151,11 +160,15 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .splash-title {
   font-family: "Press Start 2P", monospace;
-  font-size: clamp(20px, 5vw, 30px);
+  font-size: clamp(18px, 4.6vw, 28px);
   line-height: 1.3;
   color: #fff3d6;
   text-shadow: 4px 4px 0 #0d0821;
   letter-spacing: 1px;
+}
+
+.splash-title span {
+  color: #ffd23f;
 }
 
 .splash-sub {
@@ -193,26 +206,24 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
   inset: 0;
   z-index: 15;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(6, 1fr);
   pointer-events: none;
 }
 
 .pixel-mosaic-tile {
   opacity: 0;
-  transform: scale(0.8);
-  transition: opacity 0.16s steps(3), transform 0.16s steps(3);
-  border: 2px solid #0d0821;
+  transform: scale(0.72);
+  transition: opacity 0.14s steps(3), transform 0.14s steps(3);
+  border: 1px solid rgba(13, 8, 33, 0.35);
 }
 
 .pixel-mosaic.is-covering .pixel-mosaic-tile {
   opacity: 1;
-  transform: scale(1.02);
+  transform: scale(1.04);
 }
 
 .pixel-mosaic.is-clearing .pixel-mosaic-tile {
   opacity: 0;
-  transform: scale(0.8);
+  transform: scale(0.72);
 }
 
 .page-transition {
@@ -231,15 +242,13 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
   position: absolute;
   inset: 0;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(6, 1fr);
 }
 
 .pixel-wipe-block {
   opacity: 0;
-  transform: scale(0.75);
-  border: 2px solid #0d0821;
-  transition: opacity 0.16s steps(3), transform 0.16s steps(3);
+  transform: scale(0.72);
+  border: 1px solid rgba(13, 8, 33, 0.35);
+  transition: opacity 0.14s steps(3), transform 0.14s steps(3);
 }
 
 .page-transition.is-covering .pixel-wipe-block {

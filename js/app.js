@@ -43,15 +43,26 @@ const $ = (id) => document.getElementById(id);
 const MOSAIC_COLORS = ['#1b1238', '#e63946', '#3a86ff', '#2dc653', '#ffd23f'];
 
 function buildPixelMosaic(container, itemClass = 'pixel-mosaic-tile') {
-  if (!container || container.childElementCount > 0) return;
-  const total = 48; // 8x6 geometric 8-bit pixel grid
+  if (!container) return;
+  const targetSize = window.innerWidth <= 680 ? 28 : 38;
+  const cols = Math.max(10, Math.min(32, Math.ceil(window.innerWidth / targetSize)));
+  const rows = Math.max(10, Math.min(32, Math.ceil(window.innerHeight / targetSize)));
+  const total = cols * rows;
+  if (container.dataset.gridKey === `${cols}x${rows}`) return;
+
+  container.dataset.gridKey = `${cols}x${rows}`;
+  container.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+  container.style.gridTemplateRows = `repeat(${rows}, 1fr)`;
+  container.innerHTML = '';
+
+  const maxDiag = Math.max(1, cols + rows - 2);
   for (let i = 0; i < total; i++) {
     const tile = document.createElement('div');
     tile.className = itemClass;
-    const col = i % 8;
-    const row = Math.floor(i / 8);
+    const col = i % cols;
+    const row = Math.floor(i / cols);
     tile.style.background = MOSAIC_COLORS[(i * 7 + row * 3) % MOSAIC_COLORS.length];
-    tile.style.transitionDelay = `${((col + row) * 14) % 140}ms`;
+    tile.style.transitionDelay = `${Math.round(((col + row) / maxDiag) * 140)}ms`;
     container.appendChild(tile);
   }
 }
