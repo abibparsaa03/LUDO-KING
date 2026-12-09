@@ -160,12 +160,33 @@ function closeModal(modalId) {
 
 let toastTimer = null;
 function showToast(msg) {
-  const el = $('game-toast');
-  if (!el) return;
-  el.textContent = msg;
-  el.classList.remove('hidden');
+  const banner = $('turn-banner');
+  const turnText = $('turn-text');
+  if (!banner || !turnText || !msg) return;
+  turnText.textContent = msg;
+  banner.classList.add('has-event');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+  toastTimer = setTimeout(() => {
+    banner.classList.remove('has-event');
+    const gs = appState.gameState;
+    if (gs && gs.activeColors) {
+      const currentColor = gs.activeColors[gs.turnIndex];
+      const currentPlayer = gs.players?.[currentColor];
+      if (currentPlayer) {
+        turnText.textContent = `Giliran ${currentPlayer.name} (${COLOR_LABELS[currentColor]})`;
+      }
+    }
+  }, 2400);
+}
+
+let emoteFeedTimer = null;
+function showEmoteFeed(text) {
+  const feed = $('emote-feed');
+  if (!feed) return;
+  feed.textContent = text;
+  feed.classList.remove('hidden');
+  clearTimeout(emoteFeedTimer);
+  emoteFeedTimer = setTimeout(() => feed.classList.add('hidden'), 3200);
 }
 
 function sleep(ms) {
@@ -727,7 +748,7 @@ function enterOnlineRoom(code) {
     // Handle quick emotes
     if (room.emote && room.emote.id !== appState.lastEmoteId) {
       appState.lastEmoteId = room.emote.id;
-      $('emote-feed').textContent = `${room.emote.sender}: ${room.emote.msg}`;
+      showEmoteFeed(`${room.emote.sender}: ${room.emote.msg}`);
       sound.emote();
     }
 
@@ -921,11 +942,21 @@ function applySettings() {
   } else if ($('screen-game').classList.contains('active')) {
     sound.startBgm();
   }
-  $('btn-toggle-sound').textContent = appState.settings.sound ? 'Suara: On' : 'Suara: Off';
+  const soundBtn = $('btn-toggle-sound');
+  if (soundBtn) {
+    soundBtn.classList.toggle('is-muted', !appState.settings.sound);
+    soundBtn.title = appState.settings.sound ? 'Suara: On' : 'Suara: Off';
+    soundBtn.querySelector('.icon-sound-on')?.classList.toggle('hidden', !appState.settings.sound);
+    soundBtn.querySelector('.icon-sound-off')?.classList.toggle('hidden', appState.settings.sound);
+  }
   const wrapper = $('board-3d-wrapper');
   wrapper.classList.toggle('tilt-3d', appState.settings.is3D);
   wrapper.classList.toggle('flat-2d', !appState.settings.is3D);
-  $('btn-toggle-3d').textContent = appState.settings.is3D ? 'Mode 3D' : 'Mode 2D';
+  const modeBtn = $('btn-toggle-3d');
+  if (modeBtn) {
+    modeBtn.classList.toggle('is-2d', !appState.settings.is3D);
+    modeBtn.title = appState.settings.is3D ? 'Mode 3D (klik untuk 2D)' : 'Mode 2D (klik untuk 3D)';
+  }
 }
 
 // ==================== EVENT WIRING ====================
@@ -1057,15 +1088,36 @@ function init() {
     applySettings();
   });
 
-  // Emotes
+  // Emotes Popover
+  const emoteToggleBtn = $('btn-emote-toggle');
+  const emotePopover = $('emote-popover');
+  if (emoteToggleBtn && emotePopover) {
+    emoteToggleBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = emotePopover.classList.contains('hidden');
+      emotePopover.classList.toggle('hidden', !willOpen);
+      emoteToggleBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+    document.addEventListener('click', (e) => {
+      if (!emotePopover.classList.contains('hidden') && !e.target.closest('.emote-dock')) {
+        emotePopover.classList.add('hidden');
+        emoteToggleBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
   document.querySelectorAll('.emote-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const msg = btn.dataset.msg;
       const nick = $('input-nickname').value.trim() || 'Pemain';
+      if (emotePopover) {
+        emotePopover.classList.add('hidden');
+        emoteToggleBtn?.setAttribute('aria-expanded', 'false');
+      }
       if (appState.mode === 'online' && appState.roomCode) {
         fbService.sendEmote(appState.roomCode, nick, msg);
       } else {
-        $('emote-feed').textContent = `${nick}: ${msg}`;
+        showEmoteFeed(`${nick}: ${msg}`);
         sound.emote();
       }
     });
