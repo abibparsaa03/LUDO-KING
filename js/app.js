@@ -40,18 +40,18 @@ const appState = {
 // ==================== DOM HELPERS ====================
 const $ = (id) => document.getElementById(id);
 
-const MOSAIC_COLORS = ['#0b1638', '#0f2152', '#1d4ed8', '#0ea5e9', '#22d3ee', '#6d28d9'];
+const MOSAIC_COLORS = ['#1b1238', '#e63946', '#3a86ff', '#2dc653', '#ffd23f'];
 
-function buildPixelMosaic(container) {
+function buildPixelMosaic(container, itemClass = 'pixel-mosaic-tile') {
   if (!container || container.childElementCount > 0) return;
-  const total = 48; // 8x6 geometric pixel grid
+  const total = 48; // 8x6 geometric 8-bit pixel grid
   for (let i = 0; i < total; i++) {
     const tile = document.createElement('div');
-    tile.className = 'pixel-mosaic-tile';
+    tile.className = itemClass;
     const col = i % 8;
     const row = Math.floor(i / 8);
     tile.style.background = MOSAIC_COLORS[(i * 7 + row * 3) % MOSAIC_COLORS.length];
-    tile.style.transitionDelay = `${((col + row) * 12) % 140}ms`;
+    tile.style.transitionDelay = `${((col + row) * 14) % 140}ms`;
     container.appendChild(tile);
   }
 }
@@ -70,26 +70,25 @@ function showScreen(screenId) {
 
   if (isSwitch) {
     const veil = $('page-transition');
-    const mosaic = $('page-mosaic');
+    const wipeGrid = $('pixel-wipe-grid');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (veil && mosaic && !reduced) {
-      buildPixelMosaic(mosaic);
+    if (veil && wipeGrid && !reduced) {
+      buildPixelMosaic(wipeGrid, 'pixel-wipe-block');
       clearTimeout(pageTransitionTimer);
       clearTimeout(pageTransitionClearTimer);
-      mosaic.classList.remove('is-clearing');
+      veil.classList.remove('is-clearing');
       veil.classList.add('is-active');
-      void mosaic.offsetWidth;
-      mosaic.classList.add('is-covering');
+      void wipeGrid.offsetWidth;
+      veil.classList.add('is-covering');
 
       pageTransitionTimer = setTimeout(() => {
-        mosaic.classList.remove('is-covering');
-        mosaic.classList.add('is-clearing');
-      }, 170);
+        veil.classList.remove('is-covering');
+        veil.classList.add('is-clearing');
+      }, 190);
 
       pageTransitionClearTimer = setTimeout(() => {
-        veil.classList.remove('is-active');
-        mosaic.classList.remove('is-clearing');
-      }, 430);
+        veil.classList.remove('is-active', 'is-clearing');
+      }, 420);
     }
     void target.offsetWidth;
     target.classList.add('screen-entering');
@@ -137,7 +136,7 @@ function initSplashScreen() {
   };
 
   splash.addEventListener('click', dismiss, { once: true });
-  setTimeout(dismiss, reduced ? 80 : 2100);
+  setTimeout(dismiss, reduced ? 80 : 1650);
 }
 
 function openModal(modalId) {

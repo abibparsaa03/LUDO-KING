@@ -46,33 +46,35 @@ button, [role="button"], label[for], input[type="checkbox"] {
 button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
-/* ==================== MODERN PIXEL ART SPLASH & PIXEL BLUR TRANSITION ==================== */
-@keyframes pixelFloat {
-  0% { opacity: 0; transform: translateY(16px) scale(0.6); }
-  25% { opacity: 0.85; }
-  80% { opacity: 0.7; }
-  100% { opacity: 0; transform: translateY(-42px) scale(1); }
+/* ==================== 8-BIT PIXEL ART SPLASH & TRANSITION ==================== */
+.pixel-8bit,
+.pixel-8bit * {
+  image-rendering: pixelated;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
 }
 
-@keyframes splashBrandIn {
-  0% { opacity: 0; transform: scale(0.84) translateY(10px); }
-  100% { opacity: 1; transform: scale(1) translateY(0); }
+@keyframes stepPop8Bit {
+  0% { opacity: 0; transform: translateY(12px) scale(0.85); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-@keyframes splashBoardZoom {
-  0% { opacity: 0; transform: scale(0.62); }
-  100% { opacity: 1; transform: scale(1); }
+@keyframes pawnBounce8Bit {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
 }
 
-@keyframes splashGlowPulse {
-  0%, 55% { opacity: 0.35; transform: scale(0.95); }
-  78% { opacity: 0.9; transform: scale(1.12); }
-  100% { opacity: 0.45; transform: scale(1); }
+@keyframes barSteps8Bit {
+  0% { width: 12%; }
+  25% { width: 38%; }
+  50% { width: 62%; }
+  75% { width: 88%; }
+  100% { width: 100%; }
 }
 
-@keyframes pixelScreenReveal {
-  0% { opacity: 0.35; filter: blur(6px); transform: scale(0.99); }
-  100% { opacity: 1; filter: blur(0); transform: scale(1); }
+@keyframes screenStepIn {
+  0% { opacity: 0; transform: translateY(8px); }
+  100% { opacity: 1; transform: translateY(0); }
 }
 
 .splash-screen {
@@ -82,15 +84,26 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
   display: grid;
   place-items: center;
   overflow: hidden;
-  background:
-    radial-gradient(circle at 50% 44%, rgba(22, 58, 128, 0.72), transparent 58%),
-    #060d24;
-  transition: opacity 0.44s ease-in-out, filter 0.44s ease-in-out;
+  background-color: #1b1238;
+  transition: opacity 0.25s steps(4);
+}
+
+.splash-pixel-bg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(45deg, #0d0821 25%, transparent 25%),
+    linear-gradient(-45deg, #0d0821 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #0d0821 75%),
+    linear-gradient(-45deg, transparent 75%, #0d0821 75%);
+  background-size: 32px 32px;
+  background-position: 0 0, 0 16px, 16px -16px, -16px 0;
+  opacity: 0.22;
 }
 
 .splash-screen.is-leaving {
   opacity: 0;
-  filter: blur(8px);
   pointer-events: none;
 }
 
@@ -98,164 +111,83 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
   display: none;
 }
 
-.splash-glow {
-  position: absolute;
-  width: 320px;
-  height: 320px;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(34, 211, 238, 0.24), rgba(59, 130, 246, 0.16) 45%, transparent 72%);
-  filter: blur(22px);
-  pointer-events: none;
-  animation: splashGlowPulse 2.3s ease-in-out forwards;
-}
-
-.pixel-particles {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-
-.pixel-particles span {
-  position: absolute;
-  width: 7px;
-  height: 7px;
-  border-radius: 1px;
-  background: #22d3ee;
-  box-shadow: 0 0 10px rgba(34, 211, 238, 0.7);
-  opacity: 0;
-  animation: pixelFloat 2.1s ease-in-out infinite;
-}
-
-.pixel-particles span:nth-child(3n) {
-  width: 9px;
-  height: 9px;
-  background: #3b82f6;
-  box-shadow: 0 0 10px rgba(59, 130, 246, 0.75);
-}
-
-.pixel-particles span:nth-child(4n) {
-  width: 6px;
-  height: 6px;
-  background: #8b5cf6;
-  box-shadow: 0 0 10px rgba(139, 92, 246, 0.65);
-}
-
-.pixel-particles span:nth-child(1) { left: 14%; top: 64%; animation-delay: 0.1s; }
-.pixel-particles span:nth-child(2) { left: 24%; top: 34%; animation-delay: 0.25s; }
-.pixel-particles span:nth-child(3) { left: 32%; top: 76%; animation-delay: 0.15s; }
-.pixel-particles span:nth-child(4) { left: 45%; top: 20%; animation-delay: 0.35s; }
-.pixel-particles span:nth-child(5) { left: 58%; top: 74%; animation-delay: 0.2s; }
-.pixel-particles span:nth-child(6) { left: 68%; top: 28%; animation-delay: 0.4s; }
-.pixel-particles span:nth-child(7) { left: 78%; top: 60%; animation-delay: 0.12s; }
-.pixel-particles span:nth-child(8) { left: 86%; top: 38%; animation-delay: 0.3s; }
-.pixel-particles span:nth-child(9) { left: 18%; top: 48%; animation-delay: 0.45s; }
-.pixel-particles span:nth-child(10) { left: 74%; top: 44%; animation-delay: 0.22s; }
-.pixel-particles span:nth-child(11) { left: 40%; top: 82%; animation-delay: 0.32s; }
-.pixel-particles span:nth-child(12) { left: 62%; top: 18%; animation-delay: 0.18s; }
-
 .splash-inner {
   position: relative;
   z-index: 2;
+  padding: 16px;
+}
+
+.splash-8bit-card {
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
-  gap: 20px;
+  gap: 16px;
+  padding: 28px 26px;
+  background: #1b1238;
+  border: 4px solid #0d0821;
+  box-shadow: 8px 8px 0 #0d0821, inset 0 0 0 3px #fff3d6;
+  animation: stepPop8Bit 0.35s steps(4) both;
 }
 
-.splash-brand-block {
+.splash-8bit-pawns {
   display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  opacity: 0;
-  animation: splashBrandIn 0.55s ease-out 0.3s forwards;
+  gap: 12px;
+  margin-bottom: 4px;
 }
 
-.splash-logo-wrap {
-  width: 80px;
-  height: 80px;
-  border-radius: 18px;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #132a5c, #08122c);
-  border: 2px solid rgba(56, 189, 248, 0.7);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5), 0 0 22px rgba(34, 211, 238, 0.28);
+.p8 {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border: 3px solid #0d0821;
+  box-shadow: 3px 3px 0 #0d0821;
+  animation: pawnBounce8Bit 0.7s steps(2) infinite;
 }
+.p8-red { background: #e63946; animation-delay: 0s; }
+.p8-green { background: #2dc653; animation-delay: 0.15s; }
+.p8-blue { background: #3a86ff; animation-delay: 0.3s; }
+.p8-yellow { background: #ffd23f; animation-delay: 0.45s; }
 
 .splash-title {
-  font-family: var(--pixel);
-  font-size: clamp(26px, 5vw, 34px);
-  font-weight: 700;
+  font-family: "Press Start 2P", monospace;
+  font-size: clamp(20px, 5vw, 30px);
+  line-height: 1.3;
+  color: #fff3d6;
+  text-shadow: 4px 4px 0 #0d0821;
   letter-spacing: 1px;
-  text-shadow: 0 3px 0 #1e3a78, 0 0 18px rgba(56, 189, 248, 0.3);
-}
-
-.splash-title span {
-  color: var(--gold);
-  text-shadow: 0 3px 0 #8c5511;
 }
 
 .splash-sub {
-  font: 700 10px/1 var(--pixel);
-  letter-spacing: 2.6px;
-  color: #7dd3fc;
+  font-family: "Press Start 2P", monospace;
+  font-size: 10px;
+  line-height: 1.4;
+  color: #ffd23f;
+  text-shadow: 2px 2px 0 #0d0821;
+  letter-spacing: 1.5px;
 }
 
-.splash-board {
-  position: relative;
-  width: 112px;
-  height: 112px;
-  padding: 8px;
-  border-radius: 14px;
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 10px;
-  background: #0d1b3e;
-  border: 2px solid rgba(56, 189, 248, 0.65);
-  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.5), 0 0 24px rgba(59, 130, 246, 0.28);
-  opacity: 0;
-  animation: splashBoardZoom 0.55s ease-out 0.72s forwards;
+.splash-8bit-bar {
+  width: min(220px, 68vw);
+  height: 18px;
+  padding: 3px;
+  background: #0d0821;
+  border: 3px solid #fff3d6;
+  box-shadow: 4px 4px 0 #0d0821;
 }
 
-.sb-quad {
-  border-radius: 7px;
-  display: grid;
-  place-items: center;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-}
-.sb-red { background: rgba(239, 68, 68, 0.24); border-color: rgba(239, 68, 68, 0.6); }
-.sb-green { background: rgba(34, 197, 94, 0.24); border-color: rgba(34, 197, 94, 0.6); }
-.sb-blue { background: rgba(59, 130, 246, 0.24); border-color: rgba(59, 130, 246, 0.6); }
-.sb-yellow { background: rgba(234, 179, 8, 0.24); border-color: rgba(234, 179, 8, 0.6); }
-
-.sb-pawn {
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 3px 6px rgba(0, 0, 0, 0.45);
-}
-.p-red { background: #ef4444; }
-.p-green { background: #22c55e; }
-.p-blue { background: #3b82f6; }
-.p-yellow { background: #eab308; }
-
-.sb-center {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 20px;
-  height: 20px;
-  transform: translate(-50%, -50%) rotate(45deg);
-  border-radius: 4px;
-  background: linear-gradient(135deg, #22d3ee, #3b82f6);
-  border: 2px solid #060d24;
-  box-shadow: 0 0 12px rgba(34, 211, 238, 0.6);
+.splash-8bit-fill {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    #ffd23f 0 14px,
+    #0d0821 14px 18px
+  );
+  animation: barSteps8Bit 1.4s steps(5) forwards;
 }
 
-/* Pixel Mosaic Blur Overlay (Splash Exit & Page Transition) */
+/* 8-Bit Stepped Pixel Curtain (Splash Exit & Page Transition) */
 .pixel-mosaic {
   position: fixed;
   inset: 0;
@@ -268,18 +200,19 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
 
 .pixel-mosaic-tile {
   opacity: 0;
-  transform: scale(0.85);
-  transition: opacity 0.22s ease-in-out, transform 0.22s ease-in-out;
+  transform: scale(0.8);
+  transition: opacity 0.16s steps(3), transform 0.16s steps(3);
+  border: 2px solid #0d0821;
 }
 
 .pixel-mosaic.is-covering .pixel-mosaic-tile {
-  opacity: 0.92;
+  opacity: 1;
   transform: scale(1.02);
 }
 
 .pixel-mosaic.is-clearing .pixel-mosaic-tile {
   opacity: 0;
-  transform: scale(0.82);
+  transform: scale(0.8);
 }
 
 .page-transition {
@@ -288,17 +221,39 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
   z-index: 950;
   pointer-events: none;
   opacity: 0;
-  backdrop-filter: blur(0px);
-  transition: opacity 0.18s ease-in-out, backdrop-filter 0.18s ease-in-out;
 }
 
 .page-transition.is-active {
   opacity: 1;
-  backdrop-filter: blur(6px);
+}
+
+.pixel-wipe-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(6, 1fr);
+}
+
+.pixel-wipe-block {
+  opacity: 0;
+  transform: scale(0.75);
+  border: 2px solid #0d0821;
+  transition: opacity 0.16s steps(3), transform 0.16s steps(3);
+}
+
+.page-transition.is-covering .pixel-wipe-block {
+  opacity: 1;
+  transform: scale(1.02);
+}
+
+.page-transition.is-clearing .pixel-wipe-block {
+  opacity: 0;
+  transform: scale(0.75);
 }
 
 .screen.active.screen-entering {
-  animation: pixelScreenReveal 0.42s ease-in-out both;
+  animation: screenStepIn 0.24s steps(4) both;
 }
 
 @keyframes screenEnter {
