@@ -23,6 +23,7 @@ const appState = {
   roomCode: null,
   roomData: null,
   gameState: null,
+  pendingRemoteState: null,
   isAnimating: false,
   lastEmoteId: null,
   setupMode: 'local', // 'local' | 'bot'
@@ -41,6 +42,11 @@ const $ = (id) => document.getElementById(id);
 function showScreen(screenId) {
   document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
   $(screenId).classList.add('active');
+  if (screenId === 'screen-game') {
+    sound.startBgm();
+  } else {
+    sound.stopBgm();
+  }
 }
 
 function openModal(modalId) {
@@ -357,18 +363,7 @@ async function handleTokenClick(color, tokenIdx) {
   await performTokenMove(color, tokenIdx);
 }
 
-async function performTokenMove(color, tokenIdx) {
-  const gs = appState.gameState;
-  appState.isAnimating = true;
-
-  const oldStep = gs.players[color].tokens[tokenIdx];
-  const outcome = executeTokenMove(gs, color, tokenIdx);
-  if (!outcome) {
-    appState.isAnimating = false;
-    return;
-  }
-
-  // Smooth step-by-step glide & hop on existing DOM node (avoids innerHTML rebuild lag)
+async function animateTokenSteps(color, tokenIdx, oldStep, newStep) {
   const stepDelay = appState.settings.fastAnim ? 75 : 155;
   const tokenEl = $(`token-${color}-${tokenIdx}`);
   if (tokenEl) {
@@ -390,20 +385,35 @@ async function performTokenMove(color, tokenIdx) {
     } else {
       await sleep(stepDelay);
     }
-  } else {
-    for (let s = oldStep + 1; s <= outcome.newStep; s++) {
-      if (tokenEl) {
-        const [r, c] = getTokenCoords(color, tokenIdx, s);
-        tokenEl.classList.add('hopping');
-        tokenEl.style.left = `${((c + 0.5) / 15) * 100}%`;
-        tokenEl.style.top = `${((r + 0.5) / 15) * 100}%`;
-      }
-      sound.step(s - oldStep - 1);
-      await sleep(stepDelay * 0.65);
-      if (tokenEl) tokenEl.classList.remove('hopping');
-      await sleep(stepDelay * 0.35);
-    }
+    return;
   }
+
+  for (let s = oldStep + 1; s <= newStep; s++) {
+    if (tokenEl) {
+      const [r, c] = getTokenCoords(color, tokenIdx, s);
+      tokenEl.classList.add('hopping');
+      tokenEl.style.left = `${((c + 0.5) / 15) * 100}%`;
+      tokenEl.style.top = `${((r + 0.5) / 15) * 100}%`;
+    }
+    sound.step(s - oldStep - 1);
+    await sleep(stepDelay * 0.65);
+    if (tokenEl) tokenEl.classList.remove('hopping');
+    await sleep(stepDelay * 0.35);
+  }
+}
+
+async function performTokenMove(color, tokenIdx) {
+  const gs = appState.gameState;
+  appState.isAnimating = true;
+
+  const oldStep = gs.players[color].tokens[tokenIdx];
+  const outcome = executeTokenMove(gs, color, tokenIdx);
+  if (!outcome) {
+    appState.isAnimating = false;
+    return;
+  }
+
+  await animateTokenSteps(color, tokenIdx, oldStep, outcome.newStep);
 
   if (outcome.captured.length > 0) {
     sound.capture();
@@ -580,17 +590,97 @@ function enterOnlineRoom(code) {
     }
 
     if (room.status === 'playing' && room.gameState) {
-      appState.gameState = room.gameState;
+      const nextGs = room.gameState;
       // RTDB membuang array kosong, pastikan winners selalu array.
-      appState.gameState.winners = appState.gameState.winners || [];
+      nextGs.winners = nextGs.winners || [];
       if (!$('screen-game').classList.contains('active')) {
+        appState.gameState = nextGs;
         showScreen('screen-game');
+        renderGame();
+      } else {
+        applyRemoteGameState(nextGs);
       }
-      renderGame();
     } else {
       renderWaitingRoom(room);
     }
   });
+}
+
+async function applyRemoteGameState(nextGs) {
+  if (appState.isAnimating) {
+    appState.pendingRemoteState = nextGs;
+    return;
+  }
+
+  const prevGs = appState.gameState;
+  if (!prevGs) {
+    appState.gameState = nextGs;
+    renderGame();
+    return;
+  }
+
+  // Detect forward pawn movement from another player
+  let moved = null;
+  let capturedAny = false;
+  for (const color of nextGs.activeColors || []) {
+    const prevTokens = prevGs.players?.[color]?.tokens || [];
+    const nextTokens = nextGs.players?.[color]?.tokens || [];
+    for (let idx = 0; idx < 4; idx++) {
+      const prevStep = prevTokens[idx];
+      const nextStep = nextTokens[idx];
+      if (typeof prevStep === 'number' && typeof nextStep === 'number') {
+        if (nextStep > prevStep) {
+          moved = { color, idx, fromStep: prevStep, toStep: nextStep };
+        } else if (nextStep === -1 && prevStep >= 0) {
+          capturedAny = true;
+        }
+      }
+    }
+  }
+
+  const diceChanged =
+    nextGs.phase === 'MOVE' &&
+    (prevGs.phase !== 'MOVE' || nextGs.lastEvent !== prevGs.lastEvent);
+
+  if (diceChanged && !moved) {
+    appState.isAnimating = true;
+    const diceEl = $('dice-cube');
+    diceEl.classList.add('rolling');
+    sound.roll();
+    await sleep(appState.settings.fastAnim ? 240 : 400);
+    diceEl.classList.remove('rolling');
+    appState.isAnimating = false;
+  }
+
+  if (moved) {
+    appState.isAnimating = true;
+    await animateTokenSteps(moved.color, moved.idx, moved.fromStep, moved.toStep);
+    if (capturedAny) {
+      sound.capture();
+    } else if (moved.toStep === 57) {
+      sound.home();
+    } else if (
+      moved.toStep >= 0 &&
+      moved.toStep <= 50 &&
+      SAFE_GLOBAL_INDICES.has(getGlobalIndex(moved.color, moved.toStep))
+    ) {
+      sound.safe();
+    }
+    if (nextGs.status === 'finished') sound.win();
+    appState.isAnimating = false;
+  }
+
+  appState.gameState = nextGs;
+  if (nextGs.lastEvent && nextGs.lastEvent !== prevGs.lastEvent) {
+    showToast(nextGs.lastEvent);
+  }
+  renderGame();
+
+  if (appState.pendingRemoteState) {
+    const queued = appState.pendingRemoteState;
+    appState.pendingRemoteState = null;
+    applyRemoteGameState(queued);
+  }
 }
 
 function renderWaitingRoom(room) {
@@ -658,6 +748,11 @@ async function leaveToLobby() {
 // ==================== SETTINGS & FIREBASE MODAL ====================
 function applySettings() {
   sound.enabled = appState.settings.sound;
+  if (!sound.enabled) {
+    sound.stopBgm();
+  } else if ($('screen-game').classList.contains('active')) {
+    sound.startBgm();
+  }
   $('btn-toggle-sound').textContent = appState.settings.sound ? 'Suara: On' : 'Suara: Off';
   const wrapper = $('board-3d-wrapper');
   wrapper.classList.toggle('tilt-3d', appState.settings.is3D);
