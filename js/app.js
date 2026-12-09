@@ -28,6 +28,7 @@ const appState = {
   lastEmoteId: null,
   setupMode: 'local', // 'local' | 'bot'
   localPlayerCount: 2,
+  localColors: ['red', 'yellow'],
   settings: {
     sound: true,
     is3D: true,
@@ -479,36 +480,77 @@ function openLocalSetup(mode) {
       : '<span class="modal-title-icon people" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2" fill="#7dd3fc" fill-opacity="0.22" stroke="#7dd3fc"/><path d="M3 19.5a6 6 0 0 1 12 0" stroke="#7dd3fc"/><circle cx="16.5" cy="9.5" r="2.5" fill="#ffd447" fill-opacity="0.24" stroke="#ffd447"/><path d="M16 14.5a4.8 4.8 0 0 1 5 5" stroke="#ffd447"/></svg></span>';
   const titleText = mode === 'bot' ? 'Pengaturan Lawan Bot' : 'Pengaturan Pass &amp; Play';
   $('setup-modal-title').innerHTML = `${iconSvg}<span>${titleText}</span>`;
+  appState.localColors = getActiveColors(appState.localPlayerCount);
   renderLocalNameInputs();
   openModal('modal-setup');
 }
 
-function renderLocalNameInputs() {
+function renderLocalNameInputs(preserveNames = false) {
   const container = $('local-names-container');
+  const existingNames = preserveNames
+    ? Array.from(container.querySelectorAll('input')).map((inp) => inp.value)
+    : [];
   container.innerHTML = '';
-  const colors = getActiveColors(appState.localPlayerCount);
+
+  const count = appState.localPlayerCount;
+  if (!appState.localColors || appState.localColors.length !== count) {
+    appState.localColors = getActiveColors(count);
+  }
+  const colors = appState.localColors;
   const myNick = $('input-nickname').value.trim() || 'Pemain 1';
 
   colors.forEach((color, idx) => {
     const row = document.createElement('div');
     row.className = 'name-row';
     const isBot = appState.setupMode === 'bot' && idx > 0;
+    const prevName = existingNames[idx];
     const defaultName =
-      idx === 0 ? myNick : isBot ? `Bot ${COLOR_LABELS[color]}` : `Pemain ${idx + 1}`;
+      prevName !== undefined
+        ? isBot && prevName.startsWith('Bot ')
+          ? `Bot ${COLOR_LABELS[color]}`
+          : prevName
+        : idx === 0
+        ? myNick
+        : isBot
+        ? `Bot ${COLOR_LABELS[color]}`
+        : `Pemain ${idx + 1}`;
+
+    const swatchesHtml = COLORS.map((c) => {
+      const active = c === color ? 'active' : '';
+      return `<button type="button" class="color-swatch ${active}" data-row="${idx}" data-color="${c}" style="--swatch:${COLOR_HEX[c]}" title="Pilih warna ${COLOR_LABELS[c]}" aria-label="Pilih warna ${COLOR_LABELS[c]}"></button>`;
+    }).join('');
+
     row.innerHTML = `
       <span class="name-color-pill">
         <span class="slot-dot" style="background:${COLOR_HEX[color]}"></span>
         <span>${COLOR_LABELS[color]}</span>
       </span>
       <input type="text" data-color="${color}" value="${defaultName}" ${isBot ? 'disabled' : ''} maxlength="16" />
+      <div class="swatch-group" role="group" aria-label="Pilih warna pion">${swatchesHtml}</div>
       ${isBot ? '<span class="bot-pill">AI</span>' : ''}
     `;
     container.appendChild(row);
   });
+
+  container.querySelectorAll('.color-swatch').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const rowIdx = Number(btn.dataset.row);
+      const picked = btn.dataset.color;
+      const current = appState.localColors[rowIdx];
+      if (picked === current) return;
+
+      const otherIdx = appState.localColors.indexOf(picked);
+      if (otherIdx !== -1) {
+        appState.localColors[otherIdx] = current;
+      }
+      appState.localColors[rowIdx] = picked;
+      renderLocalNameInputs(true);
+    });
+  });
 }
 
 function startLocalOrBotGame() {
-  const colors = getActiveColors(appState.localPlayerCount);
+  const colors = appState.localColors || getActiveColors(appState.localPlayerCount);
   const inputs = $('local-names-container').querySelectorAll('input');
   const playersConfig = colors.map((color, idx) => ({
     color,
@@ -693,24 +735,42 @@ function renderWaitingRoom(room) {
   });
 
   const seatsList = Object.values(room.seats || {}).sort((a, b) => a.joinedAt - b.joinedAt);
-  const colors = getActiveColors(Math.max(2, seatsList.length));
+  const fallbackColors = getActiveColors(Math.max(2, seatsList.length));
+  const takenByUid = new Map();
+  seatsList.forEach((s, idx) => {
+    const c = COLORS.includes(s.color) ? s.color : fallbackColors[idx] || COLORS[idx];
+    takenByUid.set(s.uid, c);
+  });
+
   const slotsEl = $('room-slots');
   slotsEl.innerHTML = '';
 
   const maxP = room.maxPlayers || 4;
   for (let i = 0; i < maxP; i++) {
     const seat = seatsList[i];
-    const color = colors[i] || COLORS[i];
+    const color = seat ? takenByUid.get(seat.uid) : fallbackColors[i] || COLORS[i];
     const div = document.createElement('div');
     div.className = 'room-slot';
     if (seat) {
       const hostTag = seat.uid === room.hostUid ? ' (Host)' : '';
+      const isMe = seat.uid === fbService.uid;
+      const swatchHtml = isMe
+        ? `<div class="swatch-group" role="group" aria-label="Pilih warna pion">${COLORS.map((c) => {
+            const usedByOther = seatsList.some((other) => other.uid !== fbService.uid && takenByUid.get(other.uid) === c);
+            const active = c === color ? 'active' : '';
+            return `<button type="button" class="color-swatch ${active}" data-room-color="${c}" style="--swatch:${COLOR_HEX[c]}" ${usedByOther ? 'disabled' : ''} title="Pilih warna ${COLOR_LABELS[c]}" aria-label="Pilih warna ${COLOR_LABELS[c]}"></button>`;
+          }).join('')}</div>`
+        : '';
+
       div.innerHTML = `
         <div class="slot-left">
           <span class="slot-dot" style="background:${COLOR_HEX[color]}"></span>
           <strong>${seat.name}${hostTag}</strong>
         </div>
-        <span class="slot-badge ${seat.ready ? 'ready' : ''}">${seat.ready ? 'Siap ✓' : 'Menunggu'}</span>
+        <div class="slot-right">
+          ${swatchHtml}
+          <span class="slot-badge ${seat.ready ? 'ready' : ''}">${seat.ready ? 'Siap ✓' : 'Menunggu'}</span>
+        </div>
       `;
     } else {
       div.innerHTML = `
@@ -723,6 +783,14 @@ function renderWaitingRoom(room) {
     }
     slotsEl.appendChild(div);
   }
+
+  slotsEl.querySelectorAll('[data-room-color]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      fbService.setSeatColor(appState.roomCode, btn.dataset.roomColor).catch((err) => {
+        showToast('Gagal ganti warna: ' + err.message);
+      });
+    });
+  });
 
   const mySeat = room.seats?.[fbService.uid];
   $('btn-toggle-ready').textContent = mySeat?.ready ? 'Batal Siap' : 'Siap Main';
@@ -823,6 +891,7 @@ function init() {
       document.querySelectorAll('#local-count-group .pill-btn').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       appState.localPlayerCount = Number(btn.dataset.count);
+      appState.localColors = getActiveColors(appState.localPlayerCount);
       renderLocalNameInputs();
     });
   });

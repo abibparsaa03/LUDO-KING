@@ -3,7 +3,7 @@
  */
 
 import { getFirebaseConfig } from './firebase-config.js';
-import { getActiveColors, createInitialGameState } from './ludo-engine.js';
+import { COLORS, getActiveColors, createInitialGameState } from './ludo-engine.js';
 
 const FB_APP_URL = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 const FB_AUTH_URL = 'https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js';
@@ -98,6 +98,7 @@ class FirebaseService {
         [this.uid]: {
           uid: this.uid,
           name: playerName || 'Host',
+          color: 'red',
           ready: true,
           joinedAt: Date.now(),
         },
@@ -127,11 +128,14 @@ class FirebaseService {
       if (Object.keys(seats).length >= (room.maxPlayers || 4)) {
         throw new Error('Room sudah penuh.');
       }
+      const usedColors = new Set(Object.values(seats).map((s) => s.color).filter(Boolean));
+      const freeColor = COLORS.find((c) => !usedColors.has(c)) || COLORS[Object.keys(seats).length % 4];
       await this.fbDb.set(
         this.fbDb.ref(this.db, `rooms/${cleanCode}/seats/${this.uid}`),
         {
           uid: this.uid,
           name: playerName || 'Pemain',
+          color: freeColor,
           ready: false,
           joinedAt: Date.now(),
         }
@@ -167,6 +171,13 @@ class FirebaseService {
     );
   }
 
+  async setSeatColor(code, color) {
+    await this.fbDb.update(
+      this.fbDb.ref(this.db, `rooms/${code}/seats/${this.uid}`),
+      { color }
+    );
+  }
+
   async leaveRoom(code) {
     if (!this.db || !code) return;
     this.unsubscribeRoom();
@@ -181,13 +192,21 @@ class FirebaseService {
       throw new Error('Minimal butuh 2 pemain untuk mulai.');
     }
 
-    const colors = getActiveColors(seatsList.length);
-    const playersConfig = seatsList.map((seat, idx) => ({
-      color: colors[idx],
-      name: seat.name,
-      isBot: false,
-      uid: seat.uid,
-    }));
+    const fallbackColors = getActiveColors(seatsList.length);
+    const assigned = new Set();
+    const playersConfig = seatsList.map((seat, idx) => {
+      let chosen = seat.color;
+      if (!COLORS.includes(chosen) || assigned.has(chosen)) {
+        chosen = fallbackColors.find((c) => !assigned.has(c)) || COLORS.find((c) => !assigned.has(c));
+      }
+      assigned.add(chosen);
+      return {
+        color: chosen,
+        name: seat.name,
+        isBot: false,
+        uid: seat.uid,
+      };
+    });
 
     const gameState = createInitialGameState(playersConfig);
     await this.fbDb.update(this._roomRef(code), {
