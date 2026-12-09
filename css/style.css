@@ -787,11 +787,40 @@ h1 span {
   background: linear-gradient(145deg, rgba(20, 35, 71, 0.96), rgba(14, 25, 53, 0.96));
   border-radius: 14px;
   padding: 12px;
-  transition: transform 0.2s, border-color 0.2s;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+  position: relative;
 }
 
 .player-hud.inactive-seat { opacity: 0.35; }
-.player-hud.active-turn { transform: scale(1.03); border-color: var(--gold); }
+.player-hud.active-turn {
+  transform: scale(1.03);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(255, 198, 41, 0.35), 0 0 22px rgba(255, 198, 41, 0.28);
+}
+
+.player-hud.active-turn .hud-avatar {
+  animation: avatarPulse 1s ease-in-out infinite alternate;
+}
+
+.player-hud.active-turn::after {
+  content: '● GILIRAN';
+  position: absolute;
+  top: -9px;
+  right: 12px;
+  background: var(--gold);
+  color: #171b29;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+}
+
+@keyframes avatarPulse {
+  from { transform: scale(1); }
+  to { transform: scale(1.18); }
+}
 .hud-header { display: flex; align-items: center; gap: 10px; }
 .hud-avatar { font-size: 1.4rem; }
 .hud-meta { flex: 1; min-width: 0; }
@@ -1054,19 +1083,24 @@ h1 span {
 
 /* ==================== TOAST & EMOTES ==================== */
 .game-toast {
-  position: absolute;
-  bottom: 12px;
+  position: fixed;
+  top: 10px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(14, 29, 61, 0.96);
-  border: 1px solid var(--gold);
+  background: rgba(12, 22, 51, 0.96);
+  border: 1.5px solid var(--gold);
   color: #fff;
-  padding: 8px 18px;
-  border-radius: 10px;
-  font-size: 0.85rem;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: 0.82rem;
   font-weight: 800;
-  z-index: 40;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  z-index: 80;
   white-space: nowrap;
+  max-width: calc(100vw - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
 }
 
 .emote-bar {
@@ -1309,6 +1343,13 @@ h1 span {
     min-width: 0;
     padding: 5px 8px;
     border-radius: 10px;
+  }
+  .player-hud.active-turn::after {
+    top: 50%;
+    right: 8px;
+    transform: translateY(-50%);
+    font-size: 8px;
+    padding: 2px 6px;
   }
   .player-hud.inactive-seat { display: none; }
   .hud-header { gap: 6px; }
