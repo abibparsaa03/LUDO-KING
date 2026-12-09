@@ -1,5 +1,6 @@
 <!doctype html>
 <html lang="id">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -9,26 +10,53 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+    rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
+
 <body>
   <div id="splash-screen" class="splash-screen" aria-hidden="true">
     <div class="splash-glow"></div>
+    <div class="cinematic-particles">
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    </div>
     <div class="splash-inner">
       <div class="splash-logo-wrap">
         <img src="assets/logo.svg" alt="" width="64" height="64" />
       </div>
       <div class="splash-title">LUDO KING <span>3D</span></div>
       <div class="splash-sub">ARCADE BOARD EXPERIENCE</div>
-      <div class="splash-bar"><span class="splash-bar-fill"></span></div>
     </div>
+    <div class="cinematic-dice-stage">
+      <div class="cinematic-dice-rig">
+        <div class="dice-cube cinematic-dice-cube">
+          <div class="dice-face face-1"><span class="pip"></span></div>
+          <div class="dice-face face-2"><span class="pip"></span><span class="pip"></span></div>
+          <div class="dice-face face-3"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+          <div class="dice-face face-4"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+          <div class="dice-face face-5"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+          <div class="dice-face face-6"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+        </div>
+      </div>
+    </div>
+    <div class="cinematic-flash"></div>
   </div>
 
   <div id="page-transition" class="page-transition" aria-hidden="true">
-    <div class="page-transition-mark">
-      <img src="assets/logo.svg" alt="" width="34" height="34" />
+    <div class="page-transition-dice">
+      <div class="dice-cube mini-trans-cube">
+        <div class="dice-face face-1"><span class="pip"></span></div>
+        <div class="dice-face face-2"><span class="pip"></span><span class="pip"></span></div>
+        <div class="dice-face face-3"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+        <div class="dice-face face-4"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+        <div class="dice-face face-5"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+        <div class="dice-face face-6"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+      </div>
     </div>
+    <div class="page-transition-flash"></div>
   </div>
 
   <div class="page-noise" aria-hidden="true"></div>
@@ -45,17 +73,28 @@
         <nav class="top-actions" id="top-actions" aria-label="Menu utama">
           <button class="nav-button" id="btn-rules-lobby">
             <span class="nav-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+              </svg>
             </span> Peraturan
           </button>
           <button class="nav-button" id="btn-settings-lobby">
             <span class="nav-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                stroke-linejoin="round">
+                <circle cx="12" cy="12" r="3" />
+                <path
+                  d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+              </svg>
             </span> Pengaturan
           </button>
         </nav>
         <button class="mobile-menu" id="btn-mobile-menu" aria-label="Buka menu" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <path d="M4 7h16M4 12h16M4 17h16" />
+          </svg>
         </button>
       </header>
 
@@ -68,17 +107,23 @@
           <div class="player-field">
             <label for="input-nickname">
               <span class="label-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 4.8L20 8l-4 3.9.9 5.6L12 15l-4.9 2.5.9-5.6L4 8l5.6-1.2z" fill="currentColor" fill-opacity="0.18"/></svg>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
+                  <path d="M12 2l2.4 4.8L20 8l-4 3.9.9 5.6L12 15l-4.9 2.5.9-5.6L4 8l5.6-1.2z" fill="currentColor"
+                    fill-opacity="0.18" />
+                </svg>
               </span> Nama Pemain
             </label>
             <div class="input-shell">
               <span class="input-user" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
                   <circle cx="12" cy="8" r="4" fill="currentColor" fill-opacity="0.16" />
                   <path d="M5 20a7 7 0 0 1 14 0" />
                 </svg>
               </span>
-              <input id="input-nickname" maxlength="16" value="Pemain 1" placeholder="Masukkan nama pemain" autocomplete="nickname" />
+              <input id="input-nickname" maxlength="16" value="Pemain 1" placeholder="Masukkan nama pemain"
+                autocomplete="nickname" />
             </div>
           </div>
 
@@ -87,7 +132,8 @@
               <div class="online-title-wrap">
                 <span class="online-pulse" aria-hidden="true"></span>
                 <span class="globe-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                    stroke-linejoin="round">
                     <circle cx="12" cy="12" r="9.5" fill="currentColor" fill-opacity="0.14" />
                     <path d="M2.5 12h19" />
                     <path d="M12 2.5a13.5 13.5 0 0 1 0 19" />
@@ -98,7 +144,9 @@
               </div>
               <span class="realtime-tag">
                 <span class="mini-signal" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 17v-3M10 17v-6M15 17V8M20 17V5"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                    <path d="M5 17v-3M10 17v-6M15 17V8M20 17V5" />
+                  </svg>
                 </span> FIREBASE REALTIME
               </span>
             </div>
@@ -106,11 +154,14 @@
             <div class="room-actions">
               <button class="button button-gold" id="btn-create-room">
                 <span class="plus" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round">
+                    <path d="M12 5v14M5 12h14" />
+                  </svg>
                 </span> Buat Room Baru
               </button>
               <div class="join-group">
-                <input id="input-room-code" maxlength="6" placeholder="KODE ROOM" aria-label="Kode room enam karakter" />
+                <input id="input-room-code" maxlength="6" placeholder="KODE ROOM"
+                  aria-label="Kode room enam karakter" />
                 <button class="button button-dark" id="btn-join-room">Gabung</button>
               </div>
             </div>
@@ -125,7 +176,8 @@
           <div class="mode-grid">
             <button class="mode-card" id="btn-play-local">
               <span class="mode-icon people-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
                   <circle cx="9" cy="8.5" r="3.2" fill="#7dd3fc" fill-opacity="0.22" stroke="#7dd3fc" />
                   <path d="M3 19.5a6 6 0 0 1 12 0" stroke="#7dd3fc" />
                   <circle cx="16.5" cy="9.5" r="2.5" fill="#ffd447" fill-opacity="0.24" stroke="#ffd447" />
@@ -137,7 +189,8 @@
             </button>
             <button class="mode-card" id="btn-play-bot">
               <span class="mode-icon bot-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                  stroke-linejoin="round">
                   <path d="M12 3v3" stroke="#ffd447" />
                   <circle cx="12" cy="2.5" r="1" fill="#ffd447" stroke="none" />
                   <rect x="4" y="6" width="16" height="13" rx="4" fill="#7dd3fc" fill-opacity="0.16" stroke="#7dd3fc" />
@@ -152,7 +205,9 @@
           </div>
           <div class="hero-note">
             <span class="note-star" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z"/></svg>
+              <svg viewBox="0 0 24 24" fill="currentColor">
+                <path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z" />
+              </svg>
             </span> Lempar dadu. Susun strategi. Menangkan permainan.
           </div>
         </div>
@@ -170,14 +225,20 @@
 
             <!-- Interactive Lightweight HTML/CSS 3D Preview -->
             <div class="interactive-3d-showcase" id="preview-3d-tilt">
-              <button class="preview-die-btn" id="preview-die-btn" type="button" aria-label="Klik dadu pratinjau untuk memutar">
+              <button class="preview-die-btn" id="preview-die-btn" type="button"
+                aria-label="Klik dadu pratinjau untuk memutar">
                 <span class="dice-cube preview-cube" id="preview-dice-cube" data-value="5">
                   <span class="dice-face face-1"><span class="pip"></span></span>
                   <span class="dice-face face-2"><span class="pip"></span><span class="pip"></span></span>
-                  <span class="dice-face face-3"><span class="pip"></span><span class="pip"></span><span class="pip"></span></span>
-                  <span class="dice-face face-4"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></span>
-                  <span class="dice-face face-5"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></span>
-                  <span class="dice-face face-6"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></span>
+                  <span class="dice-face face-3"><span class="pip"></span><span class="pip"></span><span
+                      class="pip"></span></span>
+                  <span class="dice-face face-4"><span class="pip"></span><span class="pip"></span><span
+                      class="pip"></span><span class="pip"></span></span>
+                  <span class="dice-face face-5"><span class="pip"></span><span class="pip"></span><span
+                      class="pip"></span><span class="pip"></span><span class="pip"></span></span>
+                  <span class="dice-face face-6"><span class="pip"></span><span class="pip"></span><span
+                      class="pip"></span><span class="pip"></span><span class="pip"></span><span
+                      class="pip"></span></span>
                 </span>
               </button>
 
@@ -266,10 +327,14 @@
       </div>
 
       <div class="topbar-right">
-        <button id="btn-toggle-3d" class="btn-small" title="Ganti Sudut Pandang 3D / 2D" aria-label="Ganti Sudut Pandang 3D atau 2D">Mode 3D</button>
-        <button id="btn-toggle-sound" class="btn-small" title="Suara" aria-label="Aktifkan atau matikan suara">Suara: On</button>
-        <button id="btn-rules-game" class="btn-small" title="Peraturan" aria-label="Buka peraturan permainan">Aturan</button>
-        <button id="btn-settings-game" class="btn-small" title="Pengaturan" aria-label="Buka pengaturan">Setelan</button>
+        <button id="btn-toggle-3d" class="btn-small" title="Ganti Sudut Pandang 3D / 2D"
+          aria-label="Ganti Sudut Pandang 3D atau 2D">Mode 3D</button>
+        <button id="btn-toggle-sound" class="btn-small" title="Suara" aria-label="Aktifkan atau matikan suara">Suara:
+          On</button>
+        <button id="btn-rules-game" class="btn-small" title="Peraturan"
+          aria-label="Buka peraturan permainan">Aturan</button>
+        <button id="btn-settings-game" class="btn-small" title="Pengaturan"
+          aria-label="Buka pengaturan">Setelan</button>
       </div>
     </header>
 
@@ -325,14 +390,19 @@
         </div>
 
         <div class="dice-dock pixel-frame" id="dice-dock">
-          <div class="dice-scene" id="dice-scene" role="button" tabindex="0" aria-label="Lempar dadu" title="Klik untuk lempar dadu">
+          <div class="dice-scene" id="dice-scene" role="button" tabindex="0" aria-label="Lempar dadu"
+            title="Klik untuk lempar dadu">
             <div class="dice-cube" id="dice-cube" data-value="1">
               <div class="dice-face face-1"><span class="pip"></span></div>
               <div class="dice-face face-2"><span class="pip"></span><span class="pip"></span></div>
-              <div class="dice-face face-3"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-              <div class="dice-face face-4"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-              <div class="dice-face face-5"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-              <div class="dice-face face-6"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+              <div class="dice-face face-3"><span class="pip"></span><span class="pip"></span><span class="pip"></span>
+              </div>
+              <div class="dice-face face-4"><span class="pip"></span><span class="pip"></span><span
+                  class="pip"></span><span class="pip"></span></div>
+              <div class="dice-face face-5"><span class="pip"></span><span class="pip"></span><span
+                  class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+              <div class="dice-face face-6"><span class="pip"></span><span class="pip"></span><span
+                  class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
             </div>
           </div>
           <button id="btn-roll-dice" class="button button-gold btn-roll">LEMPAR DADU</button>
@@ -406,11 +476,31 @@
         <button class="modal-close" data-close="modal-rules" aria-label="Tutup peraturan">×</button>
       </div>
       <div class="modal-body rules-content">
-        <div class="rule-item"><span class="rule-num">01</span><div><strong>Keluar dari Kandang (Base):</strong><p>Wajib mendapat angka <strong>6</strong> untuk mengeluarkan pion ke kotak Start.</p></div></div>
-        <div class="rule-item"><span class="rule-num">02</span><div><strong>Bonus Angka 6:</strong><p>Angka 6 memberi 1x bonus lemparan. Tiga kali angka 6 berturut-turut menghanguskan giliran.</p></div></div>
-        <div class="rule-item"><span class="rule-num">03</span><div><strong>Makan Pion Lawan:</strong><p>Berhenti di petak lawan (selain zona aman) mengirim pion lawan ke kandang dan memberi bonus lemparan.</p></div></div>
-        <div class="rule-item"><span class="rule-num">04</span><div><strong>Zona Aman (★):</strong><p>Kotak Bintang (★) dan kotak Start berwarna tidak bisa dimakan.</p></div></div>
-        <div class="rule-item"><span class="rule-num">05</span><div><strong>Masuk Home:</strong><p>Angka dadu harus pas untuk masuk Home dan memberi bonus lemparan. 4 pion masuk Home = Juara.</p></div></div>
+        <div class="rule-item"><span class="rule-num">01</span>
+          <div><strong>Keluar dari Kandang (Base):</strong>
+            <p>Wajib mendapat angka <strong>6</strong> untuk mengeluarkan pion ke kotak Start.</p>
+          </div>
+        </div>
+        <div class="rule-item"><span class="rule-num">02</span>
+          <div><strong>Bonus Angka 6:</strong>
+            <p>Angka 6 memberi 1x bonus lemparan. Tiga kali angka 6 berturut-turut menghanguskan giliran.</p>
+          </div>
+        </div>
+        <div class="rule-item"><span class="rule-num">03</span>
+          <div><strong>Makan Pion Lawan:</strong>
+            <p>Berhenti di petak lawan (selain zona aman) mengirim pion lawan ke kandang dan memberi bonus lemparan.</p>
+          </div>
+        </div>
+        <div class="rule-item"><span class="rule-num">04</span>
+          <div><strong>Zona Aman (★):</strong>
+            <p>Kotak Bintang (★) dan kotak Start berwarna tidak bisa dimakan.</p>
+          </div>
+        </div>
+        <div class="rule-item"><span class="rule-num">05</span>
+          <div><strong>Masuk Home:</strong>
+            <p>Angka dadu harus pas untuk masuk Home dan memberi bonus lemparan. 4 pion masuk Home = Juara.</p>
+          </div>
+        </div>
       </div>
       <div class="modal-footer">
         <button class="button button-gold" data-close="modal-rules">Mengerti</button>
@@ -438,7 +528,8 @@
           <input type="checkbox" id="opt-3d" checked />
         </label>
         <label class="setting-row">
-          <div><strong>Gerak Otomatis (1 Pilihan)</strong><small>Otomatis jalankan pion jika hanya ada 1 langkah valid</small></div>
+          <div><strong>Gerak Otomatis (1 Pilihan)</strong><small>Otomatis jalankan pion jika hanya ada 1 langkah
+              valid</small></div>
           <input type="checkbox" id="opt-automove" checked />
         </label>
         <label class="setting-row">
@@ -456,9 +547,10 @@
     <div class="modal-backdrop"></div>
     <div class="modal-card victory-card pixel-frame">
       <div class="victory-crown" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 18h18l-1.5-9-4.5 4-3-6-3 6-4.5-4z" fill="currentColor" fill-opacity="0.24"/>
-          <path d="M4 21h16"/>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
+          stroke-linejoin="round">
+          <path d="M3 18h18l-1.5-9-4.5 4-3-6-3 6-4.5-4z" fill="currentColor" fill-opacity="0.24" />
+          <path d="M4 21h16" />
         </svg>
       </div>
       <h2 id="victory-modal-title">Permainan Selesai!</h2>
@@ -471,4 +563,5 @@
 
   <script type="module" src="js/app.js"></script>
 </body>
+
 </html>

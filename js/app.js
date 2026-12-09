@@ -56,10 +56,12 @@ function showScreen(screenId) {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (veil && !reduced) {
       clearTimeout(pageTransitionTimer);
+      veil.classList.remove('is-active');
+      void veil.offsetWidth;
       veil.classList.add('is-active');
       pageTransitionTimer = setTimeout(() => {
         veil.classList.remove('is-active');
-      }, 220);
+      }, 380);
     }
     void target.offsetWidth;
     target.classList.add('screen-entering');
@@ -90,7 +92,7 @@ function initSplashScreen() {
   };
 
   splash.addEventListener('click', dismiss, { once: true });
-  setTimeout(dismiss, reduced ? 80 : 1120);
+  setTimeout(dismiss, reduced ? 80 : 1650);
 }
 
 function openModal(modalId) {
