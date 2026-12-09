@@ -4,6 +4,8 @@ import {
   COLOR_HEX,
   MAIN_TRACK,
   STAR_GLOBAL_INDICES,
+  SAFE_GLOBAL_INDICES,
+  getGlobalIndex,
   getActiveColors,
   getTokenCoords,
   getMovableTokens,
@@ -369,7 +371,7 @@ async function performTokenMove(color, tokenIdx) {
   // Step-by-step hop animation
   const stepDelay = appState.settings.fastAnim ? 65 : 135;
   if (oldStep === -1) {
-    sound.step();
+    sound.spawn();
     renderTokens();
     await sleep(stepDelay);
   } else {
@@ -380,14 +382,19 @@ async function performTokenMove(color, tokenIdx) {
       renderTokens();
       const el = $(`token-${color}-${tokenIdx}`);
       if (el) el.classList.add('hopping');
-      sound.step();
+      sound.step(s - oldStep - 1);
       await sleep(stepDelay);
       gs.players[color].tokens[tokenIdx] = saved;
     }
   }
 
-  if (outcome.captured.length > 0) sound.capture();
-  if (outcome.reachedHome) sound.home();
+  if (outcome.captured.length > 0) {
+    sound.capture();
+  } else if (outcome.reachedHome) {
+    sound.home();
+  } else if (outcome.newStep >= 0 && outcome.newStep <= 50 && SAFE_GLOBAL_INDICES.has(getGlobalIndex(color, outcome.newStep))) {
+    sound.safe();
+  }
   if (outcome.gameFinished) sound.win();
 
   showToast(gs.lastEvent);
