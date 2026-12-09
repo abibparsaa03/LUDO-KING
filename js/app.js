@@ -368,23 +368,40 @@ async function performTokenMove(color, tokenIdx) {
     return;
   }
 
-  // Step-by-step hop animation
-  const stepDelay = appState.settings.fastAnim ? 65 : 135;
+  // Smooth step-by-step glide & hop on existing DOM node (avoids innerHTML rebuild lag)
+  const stepDelay = appState.settings.fastAnim ? 75 : 155;
+  const tokenEl = $(`token-${color}-${tokenIdx}`);
+  if (tokenEl) {
+    tokenEl.classList.remove('movable');
+    tokenEl.style.zIndex = '35';
+    tokenEl.style.width = '';
+    tokenEl.style.height = '';
+  }
+
   if (oldStep === -1) {
     sound.spawn();
-    renderTokens();
-    await sleep(stepDelay);
+    if (tokenEl) {
+      const [r, c] = getTokenCoords(color, tokenIdx, 0);
+      tokenEl.classList.add('hopping');
+      tokenEl.style.left = `${((c + 0.5) / 15) * 100}%`;
+      tokenEl.style.top = `${((r + 0.5) / 15) * 100}%`;
+      await sleep(stepDelay + 40);
+      tokenEl.classList.remove('hopping');
+    } else {
+      await sleep(stepDelay);
+    }
   } else {
     for (let s = oldStep + 1; s <= outcome.newStep; s++) {
-      // Temporarily set step for visual hop
-      const saved = gs.players[color].tokens[tokenIdx];
-      gs.players[color].tokens[tokenIdx] = s;
-      renderTokens();
-      const el = $(`token-${color}-${tokenIdx}`);
-      if (el) el.classList.add('hopping');
+      if (tokenEl) {
+        const [r, c] = getTokenCoords(color, tokenIdx, s);
+        tokenEl.classList.add('hopping');
+        tokenEl.style.left = `${((c + 0.5) / 15) * 100}%`;
+        tokenEl.style.top = `${((r + 0.5) / 15) * 100}%`;
+      }
       sound.step(s - oldStep - 1);
-      await sleep(stepDelay);
-      gs.players[color].tokens[tokenIdx] = saved;
+      await sleep(stepDelay * 0.65);
+      if (tokenEl) tokenEl.classList.remove('hopping');
+      await sleep(stepDelay * 0.35);
     }
   }
 
