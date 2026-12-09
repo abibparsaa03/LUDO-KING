@@ -19,44 +19,31 @@
 <body>
   <div id="splash-screen" class="splash-screen" aria-hidden="true">
     <div class="splash-glow"></div>
-    <div class="cinematic-particles">
-      <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-      <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+    <div class="pixel-particles">
+      <span></span><span></span><span></span><span></span><span></span><span></span>
+      <span></span><span></span><span></span><span></span><span></span><span></span>
     </div>
     <div class="splash-inner">
-      <div class="splash-logo-wrap">
-        <img src="assets/logo.svg" alt="" width="64" height="64" />
-      </div>
-      <div class="splash-title">LUDO KING <span>3D</span></div>
-      <div class="splash-sub">ARCADE BOARD EXPERIENCE</div>
-    </div>
-    <div class="cinematic-dice-stage">
-      <div class="cinematic-dice-rig">
-        <div class="dice-cube cinematic-dice-cube">
-          <div class="dice-face face-1"><span class="pip"></span></div>
-          <div class="dice-face face-2"><span class="pip"></span><span class="pip"></span></div>
-          <div class="dice-face face-3"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-          <div class="dice-face face-4"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-          <div class="dice-face face-5"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-          <div class="dice-face face-6"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+      <div class="splash-brand-block">
+        <div class="splash-logo-wrap">
+          <img src="assets/logo.svg" alt="" width="52" height="52" />
         </div>
+        <div class="splash-title">LUDO KING <span>3D</span></div>
+        <div class="splash-sub">MODERN PIXEL EDITION</div>
+      </div>
+      <div class="splash-board" aria-hidden="true">
+        <div class="sb-quad sb-red"><span class="sb-pawn p-red"></span></div>
+        <div class="sb-quad sb-green"><span class="sb-pawn p-green"></span></div>
+        <div class="sb-quad sb-blue"><span class="sb-pawn p-blue"></span></div>
+        <div class="sb-quad sb-yellow"><span class="sb-pawn p-yellow"></span></div>
+        <div class="sb-center"></div>
       </div>
     </div>
-    <div class="cinematic-flash"></div>
+    <div id="splash-mosaic" class="pixel-mosaic"></div>
   </div>
 
   <div id="page-transition" class="page-transition" aria-hidden="true">
-    <div class="page-transition-dice">
-      <div class="dice-cube mini-trans-cube">
-        <div class="dice-face face-1"><span class="pip"></span></div>
-        <div class="dice-face face-2"><span class="pip"></span><span class="pip"></span></div>
-        <div class="dice-face face-3"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-        <div class="dice-face face-4"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-        <div class="dice-face face-5"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-        <div class="dice-face face-6"><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
-      </div>
-    </div>
-    <div class="page-transition-flash"></div>
+    <div id="page-mosaic" class="pixel-mosaic"></div>
   </div>
 
   <div class="page-noise" aria-hidden="true"></div>

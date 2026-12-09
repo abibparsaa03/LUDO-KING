@@ -40,7 +40,24 @@ const appState = {
 // ==================== DOM HELPERS ====================
 const $ = (id) => document.getElementById(id);
 
+const MOSAIC_COLORS = ['#0b1638', '#0f2152', '#1d4ed8', '#0ea5e9', '#22d3ee', '#6d28d9'];
+
+function buildPixelMosaic(container) {
+  if (!container || container.childElementCount > 0) return;
+  const total = 48; // 8x6 geometric pixel grid
+  for (let i = 0; i < total; i++) {
+    const tile = document.createElement('div');
+    tile.className = 'pixel-mosaic-tile';
+    const col = i % 8;
+    const row = Math.floor(i / 8);
+    tile.style.background = MOSAIC_COLORS[(i * 7 + row * 3) % MOSAIC_COLORS.length];
+    tile.style.transitionDelay = `${((col + row) * 12) % 140}ms`;
+    container.appendChild(tile);
+  }
+}
+
 let pageTransitionTimer = null;
+let pageTransitionClearTimer = null;
 function showScreen(screenId) {
   const target = $(screenId);
   const current = document.querySelector('.screen.active');
@@ -53,15 +70,26 @@ function showScreen(screenId) {
 
   if (isSwitch) {
     const veil = $('page-transition');
+    const mosaic = $('page-mosaic');
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (veil && !reduced) {
+    if (veil && mosaic && !reduced) {
+      buildPixelMosaic(mosaic);
       clearTimeout(pageTransitionTimer);
-      veil.classList.remove('is-active');
-      void veil.offsetWidth;
+      clearTimeout(pageTransitionClearTimer);
+      mosaic.classList.remove('is-clearing');
       veil.classList.add('is-active');
+      void mosaic.offsetWidth;
+      mosaic.classList.add('is-covering');
+
       pageTransitionTimer = setTimeout(() => {
+        mosaic.classList.remove('is-covering');
+        mosaic.classList.add('is-clearing');
+      }, 170);
+
+      pageTransitionClearTimer = setTimeout(() => {
         veil.classList.remove('is-active');
-      }, 380);
+        mosaic.classList.remove('is-clearing');
+      }, 430);
     }
     void target.offsetWidth;
     target.classList.add('screen-entering');
@@ -74,25 +102,42 @@ function showScreen(screenId) {
   }
 }
 
+let splashInitialized = false;
 function initSplashScreen() {
+  if (splashInitialized) return;
+  splashInitialized = true;
+
   const splash = $('splash-screen');
+  const mosaic = $('splash-mosaic');
   if (!splash) return;
+
+  buildPixelMosaic(mosaic);
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const dismiss = () => {
     if (splash.classList.contains('is-leaving')) return;
-    splash.classList.add('is-leaving');
-    const lobby = $('screen-lobby');
-    if (lobby && lobby.classList.contains('active')) {
-      lobby.classList.remove('screen-entering');
-      void lobby.offsetWidth;
-      lobby.classList.add('screen-entering');
+    if (mosaic && !reduced) {
+      mosaic.classList.add('is-covering');
     }
-    setTimeout(() => splash.classList.add('is-done'), reduced ? 0 : 460);
+    setTimeout(() => {
+      splash.classList.add('is-leaving');
+      if (mosaic) {
+        mosaic.classList.remove('is-covering');
+        mosaic.classList.add('is-clearing');
+      }
+      const lobby = $('screen-lobby');
+      if (lobby && lobby.classList.contains('active')) {
+        lobby.classList.remove('screen-entering');
+        void lobby.offsetWidth;
+        lobby.classList.add('screen-entering');
+      }
+    }, reduced ? 0 : 180);
+
+    setTimeout(() => splash.classList.add('is-done'), reduced ? 0 : 620);
   };
 
   splash.addEventListener('click', dismiss, { once: true });
-  setTimeout(dismiss, reduced ? 80 : 1650);
+  setTimeout(dismiss, reduced ? 80 : 2100);
 }
 
 function openModal(modalId) {
