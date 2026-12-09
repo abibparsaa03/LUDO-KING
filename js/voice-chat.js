@@ -96,6 +96,11 @@ class VoiceChatManager {
     }
 
     this.micOn = true;
+    // Unlock any existing remote <audio> elements on user gesture (needed for iOS Safari)
+    this.peers.forEach(({ audioEl }) => {
+      if (audioEl.srcObject) audioEl.play().catch(() => {});
+    });
+
     await this.fbDb.set(
       this.fbDb.ref(this.db, `rooms/${this.roomCode}/rtc/peers/${this.myUid}`),
       { micOn: true, updatedAt: Date.now() }
@@ -148,6 +153,8 @@ class VoiceChatManager {
     const audioEl = document.createElement('audio');
     audioEl.autoplay = true;
     audioEl.playsInline = true;
+    audioEl.muted = false;
+    audioEl.volume = 1;
     audioEl.className = 'hidden';
     document.body.appendChild(audioEl);
 
