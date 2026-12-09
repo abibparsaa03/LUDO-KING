@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900;1000&family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -25,10 +25,20 @@
           <span class="brand-pixels" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
         </a>
         <nav class="top-actions" id="top-actions" aria-label="Menu utama">
-          <button class="nav-button" id="btn-rules-lobby"><span class="nav-icon" aria-hidden="true">▤</span> Peraturan</button>
-          <button class="nav-button" id="btn-settings-lobby"><span class="nav-icon" aria-hidden="true">⚙</span> Pengaturan</button>
+          <button class="nav-button" id="btn-rules-lobby">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+            </span> Peraturan
+          </button>
+          <button class="nav-button" id="btn-settings-lobby">
+            <span class="nav-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </span> Pengaturan
+          </button>
         </nav>
-        <button class="mobile-menu" id="btn-mobile-menu" aria-label="Buka menu" aria-expanded="false">☰</button>
+        <button class="mobile-menu" id="btn-mobile-menu" aria-label="Buka menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+        </button>
       </header>
 
       <section class="hero-grid" id="top">
@@ -38,7 +48,11 @@
           <p class="hero-copy">Main bareng teman secara online, atau tantang komputer. Satu papan, banyak cerita.</p>
 
           <div class="player-field">
-            <label for="input-nickname"><span class="label-icon" aria-hidden="true">♟</span> Nama Pemain</label>
+            <label for="input-nickname">
+              <span class="label-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l2.4 4.8L20 8l-4 3.9.9 5.6L12 15l-4.9 2.5.9-5.6L4 8l5.6-1.2z" fill="currentColor" fill-opacity="0.18"/></svg>
+              </span> Nama Pemain
+            </label>
             <div class="input-shell">
               <span class="input-user" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -64,11 +78,19 @@
                 </span>
                 <h2 id="onlineTitle">Mabar Online</h2>
               </div>
-              <span class="realtime-tag"><span class="mini-signal" aria-hidden="true">▥</span> FIREBASE REALTIME</span>
+              <span class="realtime-tag">
+                <span class="mini-signal" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 17v-3M10 17v-6M15 17V8M20 17V5"/></svg>
+                </span> FIREBASE REALTIME
+              </span>
             </div>
             <p>Buat room baru atau masukkan kode untuk bergabung dengan teman.</p>
             <div class="room-actions">
-              <button class="button button-gold" id="btn-create-room"><span class="plus" aria-hidden="true">＋</span> Buat Room Baru</button>
+              <button class="button button-gold" id="btn-create-room">
+                <span class="plus" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+                </span> Buat Room Baru
+              </button>
               <div class="join-group">
                 <input id="input-room-code" maxlength="6" placeholder="KODE ROOM" aria-label="Kode room enam karakter" />
                 <button class="button button-dark" id="btn-join-room">Gabung</button>
@@ -110,7 +132,11 @@
               <span class="mode-arrow" aria-hidden="true">›</span>
             </button>
           </div>
-          <div class="hero-note"><span class="note-star" aria-hidden="true">✦</span> Lempar dadu. Susun strategi. Menangkan permainan.</div>
+          <div class="hero-note">
+            <span class="note-star" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.2 6.6L21 11l-6.8 2.4L12 20l-2.2-6.6L3 11l6.8-2.4z"/></svg>
+            </span> Lempar dadu. Susun strategi. Menangkan permainan.
+          </div>
         </div>
 
         <div class="visual-column">
@@ -411,7 +437,12 @@
   <div id="modal-victory" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="victory-modal-title">
     <div class="modal-backdrop"></div>
     <div class="modal-card victory-card pixel-frame">
-      <div class="victory-crown" aria-hidden="true">👑</div>
+      <div class="victory-crown" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 18h18l-1.5-9-4.5 4-3-6-3 6-4.5-4z" fill="currentColor" fill-opacity="0.24"/>
+          <path d="M4 21h16"/>
+        </svg>
+      </div>
       <h2 id="victory-modal-title">Permainan Selesai!</h2>
       <div id="podium-list" class="podium-list"></div>
       <div class="modal-footer center-footer">

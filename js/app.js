@@ -177,7 +177,7 @@ function renderGame() {
 
     hud.classList.remove('inactive-seat');
     hud.classList.toggle('active-turn', color === currentColor && gs.status === 'playing');
-    $(`name-${color}`).textContent = p.name + (p.isBot ? ' 🤖' : '');
+    $(`name-${color}`).textContent = p.name + (p.isBot ? ' (BOT)' : '');
     $(`sub-${color}`).textContent = `${p.finishedCount}/4 Selesai`;
     $(`rank-${color}`).textContent = p.rank ? `#${p.rank}` : '';
 
@@ -463,8 +463,12 @@ function showVictoryModal(gs) {
 // ==================== LOCAL & BOT SETUP ====================
 function openLocalSetup(mode) {
   appState.setupMode = mode;
-  $('setup-modal-title').textContent =
-    mode === 'bot' ? '🤖 Pengaturan Lawan Bot' : '🎮 Pengaturan Pass & Play';
+  const iconSvg =
+    mode === 'bot'
+      ? '<span class="modal-title-icon bot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3" stroke="#ffd447"/><circle cx="12" cy="2.5" r="1" fill="#ffd447" stroke="none"/><rect x="4" y="6" width="16" height="13" rx="4" fill="#7dd3fc" fill-opacity="0.16" stroke="#7dd3fc"/><circle cx="9.5" cy="12" r="1.3" fill="#ffd447" stroke="none"/><circle cx="14.5" cy="12" r="1.3" fill="#ffd447" stroke="none"/><path d="M9 15.5h6" stroke="#7dd3fc"/></svg></span>'
+      : '<span class="modal-title-icon people" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2" fill="#7dd3fc" fill-opacity="0.22" stroke="#7dd3fc"/><path d="M3 19.5a6 6 0 0 1 12 0" stroke="#7dd3fc"/><circle cx="16.5" cy="9.5" r="2.5" fill="#ffd447" fill-opacity="0.24" stroke="#ffd447"/><path d="M16 14.5a4.8 4.8 0 0 1 5 5" stroke="#ffd447"/></svg></span>';
+  const titleText = mode === 'bot' ? 'Pengaturan Lawan Bot' : 'Pengaturan Pass &amp; Play';
+  $('setup-modal-title').innerHTML = `${iconSvg}<span>${titleText}</span>`;
   renderLocalNameInputs();
   openModal('modal-setup');
 }
@@ -482,8 +486,12 @@ function renderLocalNameInputs() {
     const defaultName =
       idx === 0 ? myNick : isBot ? `Bot ${COLOR_LABELS[color]}` : `Pemain ${idx + 1}`;
     row.innerHTML = `
-      <span style="color:${COLOR_HEX[color]}; font-weight:700; width:70px;">${COLOR_LABELS[color]}</span>
+      <span class="name-color-pill">
+        <span class="slot-dot" style="background:${COLOR_HEX[color]}"></span>
+        <span>${COLOR_LABELS[color]}</span>
+      </span>
       <input type="text" data-color="${color}" value="${defaultName}" ${isBot ? 'disabled' : ''} maxlength="16" />
+      ${isBot ? '<span class="bot-pill">AI</span>' : ''}
     `;
     container.appendChild(row);
   });
@@ -523,7 +531,8 @@ async function handleCreateRoom() {
     alert(`Gagal membuat room (${err.code || 'error'}): ${err.message}`);
   } finally {
     btn.disabled = false;
-    btn.innerHTML = '<span class="plus" aria-hidden="true">＋</span> Buat Room Baru';
+    btn.innerHTML =
+      '<span class="plus" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span> Buat Room Baru';
   }
 }
 
