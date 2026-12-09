@@ -287,15 +287,15 @@ function renderGame() {
     }
   });
 
-  // Dice state
+  // Dice state (pure clickable 3D icon with tap cue when ready)
   $('dice-cube').setAttribute('data-value', String(gs.diceValue || 1));
   const isHumanTurn = canLocalUserAct();
-  $('btn-roll-dice').disabled = !(isHumanTurn && gs.phase === 'ROLL' && !appState.isAnimating);
-  $('dice-hint').textContent = isHumanTurn
-    ? gs.phase === 'ROLL'
-      ? 'Tekan Spasi atau klik dadu'
-      : 'Klik pion yang berkedip'
-    : `Menunggu ${currentPlayer.name}...`;
+  const canRoll = isHumanTurn && gs.phase === 'ROLL' && !appState.isAnimating;
+  const diceScene = $('dice-scene');
+  if (diceScene) {
+    diceScene.classList.toggle('can-roll', canRoll);
+    diceScene.setAttribute('aria-disabled', String(!canRoll));
+  }
 
   renderTokens();
 
@@ -403,7 +403,7 @@ async function handleRollDice() {
 async function performDiceRoll() {
   const gs = appState.gameState;
   appState.isAnimating = true;
-  $('btn-roll-dice').disabled = true;
+  $('dice-scene')?.classList.remove('can-roll');
 
   const diceEl = $('dice-cube');
   diceEl.classList.add('rolling');
@@ -1012,7 +1012,6 @@ function init() {
   });
 
   // Game Arena controls
-  $('btn-roll-dice').addEventListener('click', handleRollDice);
   $('dice-scene').addEventListener('click', handleRollDice);
   $('dice-scene').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' || e.key === ' ') {

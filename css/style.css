@@ -1088,7 +1088,7 @@ h1 span {
   position: relative;
 }
 
-.player-hud.inactive-seat { opacity: 0.35; }
+.player-hud.inactive-seat { display: none; }
 .player-hud.active-turn {
   transform: scale(1.03);
   border-color: var(--gold);
@@ -1127,7 +1127,15 @@ h1 span {
 .hud-status { margin-top: 8px; font-size: 0.76rem; padding: 4px 8px; border-radius: 6px; background: rgba(5, 13, 31, 0.55); color: var(--muted); }
 
 /* ==================== 3D BOARD STAGE ==================== */
-.arena-board-stage { position: relative; display: flex; align-items: center; justify-content: center; perspective: 1200px; }
+.arena-board-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  perspective: 1200px;
+}
 .board-3d-wrapper { transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1); transform-style: preserve-3d; }
 .board-3d-wrapper.tilt-3d { transform: rotateX(24deg); }
 .board-3d-wrapper.flat-2d { transform: rotateX(0deg); }
@@ -1293,16 +1301,6 @@ h1 span {
 @keyframes tokenPulse { from { transform: scale(1); } to { transform: scale(1.14); } }
 
 /* ==================== 3D CSS DICE ==================== */
-.dice-dock {
-  background: linear-gradient(145deg, rgba(20, 35, 71, 0.96), rgba(14, 25, 53, 0.96));
-  border-radius: 16px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-}
-
 .dice-scene { width: 72px; height: 72px; perspective: 420px; cursor: pointer; }
 
 .dice-cube {
@@ -1375,8 +1373,80 @@ h1 span {
 .face-6 .pip:nth-child(5) { grid-column: 1; grid-row: 3; }
 .face-6 .pip:nth-child(6) { grid-column: 3; grid-row: 3; }
 
-.btn-roll { width: 100%; padding: 10px 12px; font-size: 0.86rem; }
-.dice-hint { font-size: 0.72rem; color: var(--muted); text-align: center; }
+.dice-dock {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  position: relative;
+  z-index: 5;
+}
+
+.dice-dock .dice-scene {
+  position: relative;
+  width: 60px;
+  height: 60px;
+  border-radius: 14px;
+  transition: transform 0.18s ease, filter 0.18s ease, opacity 0.18s ease;
+  opacity: 0.65;
+}
+
+.dice-dock .dice-face { width: 60px; height: 60px; padding: 8px; border-radius: 12px; }
+.dice-dock .pip { width: 10px; height: 10px; }
+.dice-dock .face-1 .pip { width: 14px; height: 14px; }
+.dice-dock .face-1 { transform: rotateY(0deg) translateZ(30px); }
+.dice-dock .face-2 { transform: rotateY(90deg) translateZ(30px); }
+.dice-dock .face-3 { transform: rotateX(90deg) translateZ(30px); }
+.dice-dock .face-4 { transform: rotateX(-90deg) translateZ(30px); }
+.dice-dock .face-5 { transform: rotateY(-90deg) translateZ(30px); }
+.dice-dock .face-6 { transform: rotateY(180deg) translateZ(30px); }
+
+@keyframes diceReadyPulse {
+  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 8px rgba(255, 198, 41, 0.55)); }
+  50% { transform: scale(1.08); filter: drop-shadow(0 0 18px rgba(255, 198, 41, 0.92)); }
+}
+
+@keyframes tapCueBob {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(0, -4px); }
+}
+
+.dice-dock .dice-scene.can-roll {
+  opacity: 1;
+  animation: diceReadyPulse 1.15s ease-in-out infinite;
+}
+
+.dice-dock .dice-scene.can-roll:hover {
+  transform: scale(1.12);
+}
+
+.dice-tap-cue {
+  display: none;
+  position: absolute;
+  right: -14px;
+  bottom: -10px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--gold);
+  color: #171b29;
+  border: 2px solid #0b1430;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.45);
+  place-items: center;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.dice-tap-cue svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.dice-dock .dice-scene.can-roll .dice-tap-cue {
+  display: grid;
+  animation: tapCueBob 0.9s ease-in-out infinite;
+}
 
 /* ==================== TOAST & EMOTES ==================== */
 .game-toast {
@@ -1607,9 +1677,6 @@ h1 span {
   .arena-layout { grid-template-columns: 1fr; gap: 12px; }
   .side-panels { height: auto; flex-direction: row; flex-wrap: wrap; justify-content: center; }
   .player-hud { flex: 1 1 150px; }
-  .dice-dock { width: 100%; flex-direction: row; justify-content: space-between; gap: 16px; }
-  .dice-dock .dice-scene { flex-shrink: 0; }
-  .dice-dock .btn-roll { width: auto; flex: 1; }
 }
 
 @media (max-width: 680px) {
@@ -1746,7 +1813,7 @@ h1 span {
     min-width: 0;
   }
   .left-panels { order: 1; }
-  .arena-board-stage { order: 2; flex-shrink: 0; }
+  .arena-board-stage { order: 2; flex-shrink: 0; gap: 10px; }
   .right-panels { order: 3; }
 
   .board-bezel {
@@ -1777,26 +1844,22 @@ h1 span {
   .hud-status { display: none; }
 
   .dice-dock {
-    width: 100%;
-    flex-direction: row;
-    justify-content: space-between;
-    align-items: center;
-    padding: 6px 10px;
-    gap: 10px;
-    border-radius: 12px;
+    width: auto;
+    padding: 2px;
+    justify-content: center;
   }
-  .dice-dock .dice-scene { width: 46px; height: 46px; flex-shrink: 0; }
-  .dice-dock .dice-face { width: 46px; height: 46px; padding: 6px; border-radius: 9px; }
+  .dice-dock .dice-scene { width: 48px; height: 48px; flex-shrink: 0; }
+  .dice-dock .dice-face { width: 48px; height: 48px; padding: 6px; border-radius: 10px; }
   .dice-dock .pip { width: 7px; height: 7px; }
-  .dice-dock .face-1 .pip { width: 10px; height: 10px; }
-  .dice-dock .face-1 { transform: rotateY(0deg) translateZ(23px); }
-  .dice-dock .face-2 { transform: rotateY(90deg) translateZ(23px); }
-  .dice-dock .face-3 { transform: rotateX(90deg) translateZ(23px); }
-  .dice-dock .face-4 { transform: rotateX(-90deg) translateZ(23px); }
-  .dice-dock .face-5 { transform: rotateY(-90deg) translateZ(23px); }
-  .dice-dock .face-6 { transform: rotateY(180deg) translateZ(23px); }
-  .dice-dock .btn-roll { width: auto; flex: 1; min-height: 40px; padding: 6px 10px; font-size: 13px; }
-  .dice-hint { display: none; }
+  .dice-dock .face-1 .pip { width: 11px; height: 11px; }
+  .dice-dock .face-1 { transform: rotateY(0deg) translateZ(24px); }
+  .dice-dock .face-2 { transform: rotateY(90deg) translateZ(24px); }
+  .dice-dock .face-3 { transform: rotateX(90deg) translateZ(24px); }
+  .dice-dock .face-4 { transform: rotateX(-90deg) translateZ(24px); }
+  .dice-dock .face-5 { transform: rotateY(-90deg) translateZ(24px); }
+  .dice-dock .face-6 { transform: rotateY(180deg) translateZ(24px); }
+  .dice-tap-cue { width: 22px; height: 22px; right: -10px; bottom: -6px; }
+  .dice-tap-cue svg { width: 13px; height: 13px; }
 
   .emote-bar {
     padding: 5px 8px;
