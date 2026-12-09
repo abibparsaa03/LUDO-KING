@@ -16,6 +16,7 @@ import {
 } from './ludo-engine.js';
 import { sound } from './sound.js';
 import { fbService } from './firebase-service.js';
+import { voiceChat } from './voice-chat.js';
 
 // ==================== APP STATE ====================
 const appState = {
@@ -281,12 +282,15 @@ function renderGame() {
   $('turn-dot').style.background = COLOR_HEX[currentColor];
   $('turn-text').textContent = `Giliran ${currentPlayer.name} (${COLOR_LABELS[currentColor]})`;
 
-  // Room badge
+  // Room badge & Mic toggle (online only)
+  const micBtn = $('btn-toggle-mic');
   if (appState.mode === 'online' && appState.roomCode) {
     $('game-room-badge').classList.remove('hidden');
     $('game-room-code').textContent = appState.roomCode;
+    micBtn?.classList.remove('hidden');
   } else {
     $('game-room-badge').classList.add('hidden');
+    micBtn?.classList.add('hidden');
   }
 
   // Player HUD cards
@@ -745,6 +749,9 @@ function enterOnlineRoom(code) {
     }
     appState.roomData = room;
 
+    const seatUids = Object.keys(room.seats || {});
+    voiceChat.joinRoom(fbService.fbDb, fbService.db, code, fbService.uid, seatUids);
+
     // Handle quick emotes
     if (room.emote && room.emote.id !== appState.lastEmoteId) {
       appState.lastEmoteId = room.emote.id;
@@ -924,6 +931,8 @@ function renderWaitingRoom(room) {
 }
 
 async function leaveToLobby() {
+  voiceChat.leaveRoom();
+  updateMicButton(false);
   if (appState.mode === 'online' && appState.roomCode) {
     await fbService.leaveRoom(appState.roomCode);
   }
@@ -932,6 +941,15 @@ async function leaveToLobby() {
   appState.gameState = null;
   closeModal('modal-victory');
   showScreen('screen-lobby');
+}
+
+function updateMicButton(isOn) {
+  const micBtn = $('btn-toggle-mic');
+  if (!micBtn) return;
+  micBtn.classList.toggle('is-mic-on', isOn);
+  micBtn.title = isOn ? 'Mic: On (Klik untuk matikan)' : 'Mic: Off (Klik untuk bicara)';
+  micBtn.querySelector('.icon-mic-on')?.classList.toggle('hidden', !isOn);
+  micBtn.querySelector('.icon-mic-off')?.classList.toggle('hidden', isOn);
 }
 
 // ==================== SETTINGS & FIREBASE MODAL ====================
@@ -1087,6 +1105,20 @@ function init() {
     $('opt-sound').checked = appState.settings.sound;
     applySettings();
   });
+
+  const micBtn = $('btn-toggle-mic');
+  if (micBtn) {
+    micBtn.addEventListener('click', async () => {
+      try {
+        const isOn = await voiceChat.toggleMic();
+        updateMicButton(isOn);
+        showToast(isOn ? 'Mic aktif!' : 'Mic dimatikan');
+      } catch (err) {
+        updateMicButton(false);
+        showToast('Gagal aktifkan mic: ' + (err.message || 'Izin ditolak'));
+      }
+    });
+  }
 
   // Emotes Popover
   const emoteToggleBtn = $('btn-emote-toggle');
