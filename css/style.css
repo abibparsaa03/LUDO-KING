@@ -46,8 +46,143 @@ button, [role="button"], label[for], input[type="checkbox"] {
 button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
 :focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
+/* ==================== SPLASH SCREEN & PAGE TRANSITION ==================== */
+@keyframes splashLogoIn {
+  0% { opacity: 0; transform: scale(0.76) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes splashBarFill {
+  0% { transform: scaleX(0); }
+  100% { transform: scaleX(1); }
+}
+
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 999;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(28, 56, 122, 0.85), transparent 54%),
+    #070e24;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.splash-screen.is-leaving {
+  opacity: 0;
+  transform: scale(1.04);
+  pointer-events: none;
+}
+
+.splash-screen.is-done {
+  display: none;
+}
+
+.splash-glow {
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 198, 41, 0.22), transparent 68%);
+  filter: blur(18px);
+  pointer-events: none;
+}
+
+.splash-inner {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  animation: splashLogoIn 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.splash-logo-wrap {
+  width: 92px;
+  height: 92px;
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #1b3d7a, #0b193a);
+  border: 2px solid rgba(255, 198, 41, 0.85);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 28px rgba(255, 198, 41, 0.2);
+}
+
+.splash-title {
+  font-family: var(--pixel);
+  font-size: clamp(26px, 5vw, 36px);
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-shadow: 0 3px 0 #233a72;
+}
+
+.splash-title span {
+  color: var(--gold);
+  text-shadow: 0 3px 0 #8c5511;
+}
+
+.splash-sub {
+  font: 700 11px/1 var(--pixel);
+  letter-spacing: 2.4px;
+  color: #8fa9e4;
+}
+
+.splash-bar {
+  width: 170px;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: rgba(143, 169, 228, 0.18);
+  overflow: hidden;
+}
+
+.splash-bar-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--gold2), var(--gold));
+  transform-origin: left center;
+  animation: splashBarFill 1.05s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.page-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 950;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 50% 50%, rgba(20, 40, 88, 0.96), rgba(7, 14, 36, 0.98));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-transition.is-active {
+  opacity: 1;
+}
+
+.page-transition-mark {
+  width: 62px;
+  height: 62px;
+  border-radius: 18px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(145deg, #1b3d7a, #0b193a);
+  border: 1.5px solid rgba(255, 198, 41, 0.75);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
+  transform: scale(0.86);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.page-transition.is-active .page-transition-mark {
+  transform: scale(1);
+}
+
 @keyframes screenEnter {
-  from { opacity: 0; transform: translateY(10px) scale(0.99); }
+  from { opacity: 0; transform: translateY(14px) scale(0.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
@@ -60,13 +195,15 @@ button:disabled, input:disabled { opacity: 0.5; cursor: not-allowed; }
 .screen.active {
   display: flex;
   flex-direction: column;
-  animation: screenEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.screen.active.screen-entering {
+  animation: screenEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-#screen-lobby.active .topbar { animation: arcadeReveal 0.34s cubic-bezier(0.22, 1, 0.36, 1) 0.02s both; }
-#screen-lobby.active .hero-content { animation: arcadeReveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.08s both; }
-#screen-lobby.active .visual-column { animation: arcadeReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both; }
-#screen-lobby.active .bottom-status { animation: arcadeReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.2s both; }
+#screen-lobby.active .topbar { animation: arcadeReveal 0.38s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both; }
+#screen-lobby.active .hero-content { animation: arcadeReveal 0.42s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both; }
+#screen-lobby.active .visual-column { animation: arcadeReveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both; }
+#screen-lobby.active .bottom-status { animation: arcadeReveal 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both; }
 
 .hidden { display: none !important; }
 

@@ -40,14 +40,57 @@ const appState = {
 // ==================== DOM HELPERS ====================
 const $ = (id) => document.getElementById(id);
 
+let pageTransitionTimer = null;
 function showScreen(screenId) {
-  document.querySelectorAll('.screen').forEach((el) => el.classList.remove('active'));
-  $(screenId).classList.add('active');
+  const target = $(screenId);
+  const current = document.querySelector('.screen.active');
+  const isSwitch = current && current.id !== screenId;
+
+  document.querySelectorAll('.screen').forEach((el) => {
+    el.classList.remove('active', 'screen-entering');
+  });
+  target.classList.add('active');
+
+  if (isSwitch) {
+    const veil = $('page-transition');
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (veil && !reduced) {
+      clearTimeout(pageTransitionTimer);
+      veil.classList.add('is-active');
+      pageTransitionTimer = setTimeout(() => {
+        veil.classList.remove('is-active');
+      }, 220);
+    }
+    void target.offsetWidth;
+    target.classList.add('screen-entering');
+  }
+
   if (screenId === 'screen-game') {
     sound.startBgm();
   } else {
     sound.stopBgm();
   }
+}
+
+function initSplashScreen() {
+  const splash = $('splash-screen');
+  if (!splash) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const dismiss = () => {
+    if (splash.classList.contains('is-leaving')) return;
+    splash.classList.add('is-leaving');
+    const lobby = $('screen-lobby');
+    if (lobby && lobby.classList.contains('active')) {
+      lobby.classList.remove('screen-entering');
+      void lobby.offsetWidth;
+      lobby.classList.add('screen-entering');
+    }
+    setTimeout(() => splash.classList.add('is-done'), reduced ? 0 : 460);
+  };
+
+  splash.addEventListener('click', dismiss, { once: true });
+  setTimeout(dismiss, reduced ? 80 : 1120);
 }
 
 function openModal(modalId) {
@@ -830,6 +873,7 @@ function applySettings() {
 
 // ==================== EVENT WIRING ====================
 function init() {
+  initSplashScreen();
   buildLudoBoardGrid();
   applySettings();
   // Pre-warm Firebase SDK + anonymous auth in background so Create/Join Room is instant
