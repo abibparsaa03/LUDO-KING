@@ -1,290 +1,127 @@
 /**
- * Lightweight WebRTC Mesh Voice Chat using Firebase Realtime Database signaling
+ * LiveKit SFU Voice Chat Manager (berjalan lintas Wi-Fi & 4G/5G via LiveKit Cloud)
  */
+import { LIVEKIT_CONFIG } from './livekit-config.js';
 
-const ICE_SERVERS = [
-  { urls: 'stun:stun.l.google.com:19302' },
-  { urls: 'stun:stun1.l.google.com:19302' },
-];
+const LIVEKIT_ESM_URL = 'https://cdn.jsdelivr.net/npm/livekit-client/+esm';
 
 class VoiceChatManager {
   constructor() {
-    this.fbDb = null;
-    this.db = null;
+    this.lk = null;
+    this.room = null;
     this.roomCode = null;
     this.myUid = null;
-    this.localStream = null;
+    this.playerName = 'Pemain';
     this.micOn = false;
-    this.peers = new Map(); // peerUid -> { pc, audioEl, pendingCandidates }
-    this.knownSeatUids = new Set();
-    this.unsubs = [];
+    this.attachedEls = new Set();
   }
 
-  isSupported() {
-    return Boolean(navigator.mediaDevices?.getUserMedia && window.RTCPeerConnection);
+  isConfigured() {
+    return Boolean(LIVEKIT_CONFIG.wsUrl && LIVEKIT_CONFIG.tokenEndpoint);
   }
 
-  joinRoom(fbDb, db, roomCode, myUid, seatUids = []) {
-    if (!fbDb || !db || !roomCode || !myUid) return;
-    if (this.roomCode === roomCode && this.myUid === myUid) {
-      this.updateSeats(seatUids);
-      return;
+  async _loadSdk() {
+    if (!this.lk) {
+      this.lk = await import(LIVEKIT_ESM_URL);
     }
+    return this.lk;
+  }
+
+  joinRoom(roomCode, myUid, playerName = 'Pemain') {
+    if (!roomCode || !myUid) return;
+    if (this.roomCode === roomCode && this.myUid === myUid) return;
     this.leaveRoom();
-    this.fbDb = fbDb;
-    this.db = db;
     this.roomCode = roomCode;
     this.myUid = myUid;
-    this.updateSeats(seatUids);
+    this.playerName = playerName || 'Pemain';
 
-    // Listen for incoming WebRTC signals addressed to myUid
-    const sigRef = fbDb.ref(db, `rooms/${roomCode}/rtc/signals/${myUid}`);
-    const unsubSig = fbDb.onChildAdded(sigRef, async (snap) => {
-      const msg = snap.val();
-      await fbDb.remove(snap.ref).catch(() => {});
-      if (!msg || !msg.from || msg.from === this.myUid) return;
-      await this._handleSignal(msg);
-    });
-    this.unsubs.push(unsubSig);
-
-    // Listen for peer presence in rtc/peers
-    const peersRef = fbDb.ref(db, `rooms/${roomCode}/rtc/peers`);
-    const unsubPeers = fbDb.onValue(peersRef, (snap) => {
-      const val = snap.val() || {};
-      Object.keys(val).forEach((peerUid) => {
-        if (peerUid !== this.myUid && val[peerUid]?.micOn && this.myUid < peerUid && this.micOn) {
-          this._ensurePeerConnection(peerUid, true);
-        }
-      });
-    });
-    this.unsubs.push(unsubPeers);
+    // Pre-connect in receive mode if LiveKit is already configured
+    if (this.isConfigured()) {
+      this._ensureConnected().catch(() => {});
+    }
   }
 
-  updateSeats(seatUids = []) {
-    this.knownSeatUids = new Set(seatUids.filter((u) => u && u !== this.myUid));
-    if (this.micOn) {
-      this.knownSeatUids.forEach((peerUid) => {
-        if (this.myUid < peerUid) {
-          this._ensurePeerConnection(peerUid, true);
-        }
-      });
+  async _fetchToken() {
+    const url = new URL(LIVEKIT_CONFIG.tokenEndpoint);
+    url.searchParams.set('room', `LUDO_${this.roomCode}`);
+    url.searchParams.set('uid', this.myUid);
+    url.searchParams.set('name', this.playerName);
+
+    const res = await fetch(url.toString());
+    if (!res.ok) {
+      throw new Error(`Gagal mengambil token LiveKit (${res.status})`);
     }
+    const data = await res.json();
+    if (!data?.token) {
+      throw new Error('Respons tokenEndpoint tidak berisi { token }.');
+    }
+    return data.token;
+  }
+
+  async _ensureConnected() {
+    if (this.room && this.room.state === 'connected') {
+      return this.room;
+    }
+    const { Room, RoomEvent, Track } = await this._loadSdk();
+    const room = new Room({
+      adaptiveStream: true,
+      dynacast: true,
+    });
+
+    room.on(RoomEvent.TrackSubscribed, (track) => {
+      if (track.kind === Track.Kind.Audio) {
+        const el = track.attach();
+        el.autoplay = true;
+        el.playsInline = true;
+        el.className = 'hidden';
+        document.body.appendChild(el);
+        this.attachedEls.add(el);
+      }
+    });
+
+    room.on(RoomEvent.TrackUnsubscribed, (track) => {
+      track.detach().forEach((el) => {
+        el.remove();
+        this.attachedEls.delete(el);
+      });
+    });
+
+    const token = await this._fetchToken();
+    await room.connect(LIVEKIT_CONFIG.wsUrl, token);
+    this.room = room;
+    return room;
   }
 
   async toggleMic() {
-    if (!this.isSupported()) {
-      throw new Error('Browser ini tidak mendukung mikrofon WebRTC.');
-    }
-    if (!this.roomCode || !this.myUid || !this.fbDb) {
+    if (!this.roomCode || !this.myUid) {
       throw new Error('Mic hanya tersedia di Mabar Online.');
     }
-
-    if (this.micOn) {
-      this._disableMic();
-      return false;
+    if (!this.isConfigured()) {
+      throw new Error('Isi wsUrl & tokenEndpoint LiveKit di js/livekit-config.js.');
     }
 
-    if (!this.localStream) {
-      this.localStream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-        video: false,
-      });
-    } else {
-      this.localStream.getAudioTracks().forEach((t) => {
-        t.enabled = true;
-      });
-    }
+    const room = await this._ensureConnected();
+    // Unlock audio playback on mobile/iOS Safari inside user click gesture
+    await room.startAudio();
 
-    this.micOn = true;
-    // Unlock any existing remote <audio> elements on user gesture (needed for iOS Safari)
-    this.peers.forEach(({ audioEl }) => {
-      if (audioEl.srcObject) audioEl.play().catch(() => {});
-    });
-
-    await this.fbDb.set(
-      this.fbDb.ref(this.db, `rooms/${this.roomCode}/rtc/peers/${this.myUid}`),
-      { micOn: true, updatedAt: Date.now() }
-    );
-
-    // Connect / renegotiate with all active peers
-    for (const peerUid of this.knownSeatUids) {
-      const entry = this._ensurePeerConnection(peerUid, false);
-      this._attachLocalTrack(entry.pc);
-      if (this.myUid < peerUid || entry.pc.signalingState === 'stable') {
-        await this._sendOffer(peerUid, entry.pc);
-      }
-    }
-    return true;
-  }
-
-  _disableMic() {
-    this.micOn = false;
-    if (this.localStream) {
-      this.localStream.getAudioTracks().forEach((t) => {
-        t.enabled = false;
-      });
-    }
-    if (this.fbDb && this.db && this.roomCode && this.myUid) {
-      this.fbDb
-        .set(this.fbDb.ref(this.db, `rooms/${this.roomCode}/rtc/peers/${this.myUid}`), {
-          micOn: false,
-          updatedAt: Date.now(),
-        })
-        .catch(() => {});
-    }
-  }
-
-  _attachLocalTrack(pc) {
-    if (!this.localStream) return;
-    const senders = pc.getSenders();
-    this.localStream.getAudioTracks().forEach((track) => {
-      if (!senders.some((s) => s.track === track)) {
-        pc.addTrack(track, this.localStream);
-      }
-    });
-  }
-
-  _ensurePeerConnection(peerUid, initiateOffer) {
-    if (this.peers.has(peerUid)) {
-      return this.peers.get(peerUid);
-    }
-
-    const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
-    const audioEl = document.createElement('audio');
-    audioEl.autoplay = true;
-    audioEl.playsInline = true;
-    audioEl.muted = false;
-    audioEl.volume = 1;
-    audioEl.className = 'hidden';
-    document.body.appendChild(audioEl);
-
-    const entry = { pc, audioEl, pendingCandidates: [] };
-    this.peers.set(peerUid, entry);
-
-    if (this.micOn && this.localStream) {
-      this._attachLocalTrack(pc);
-    }
-
-    pc.ontrack = (event) => {
-      if (event.streams && event.streams[0]) {
-        audioEl.srcObject = event.streams[0];
-        audioEl.play().catch(() => {});
-      }
-    };
-
-    pc.onicecandidate = (event) => {
-      if (event.candidate) {
-        this._sendSignal(peerUid, {
-          type: 'candidate',
-          candidate: event.candidate.toJSON(),
-        });
-      }
-    };
-
-    if (initiateOffer) {
-      this._sendOffer(peerUid, pc);
-    }
-
-    return entry;
-  }
-
-  async _sendOffer(peerUid, pc) {
-    try {
-      const offer = await pc.createOffer({ offerToReceiveAudio: true });
-      await pc.setLocalDescription(offer);
-      await this._sendSignal(peerUid, {
-        type: 'offer',
-        sdp: pc.localDescription.toJSON(),
-      });
-    } catch {
-      // Ignore transient negotiation errors
-    }
-  }
-
-  async _handleSignal(msg) {
-    const entry = this._ensurePeerConnection(msg.from, false);
-    const { pc, pendingCandidates } = entry;
-
-    try {
-      if (msg.type === 'offer' && msg.sdp) {
-        if (pc.signalingState !== 'stable') {
-          await Promise.all([
-            pc.setLocalDescription({ type: 'rollback' }),
-            pc.setRemoteDescription(new RTCSessionDescription(msg.sdp)),
-          ]);
-        } else {
-          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-        }
-        if (this.micOn && this.localStream) {
-          this._attachLocalTrack(pc);
-        }
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        await this._sendSignal(msg.from, {
-          type: 'answer',
-          sdp: pc.localDescription.toJSON(),
-        });
-        while (pendingCandidates.length > 0) {
-          await pc.addIceCandidate(new RTCIceCandidate(pendingCandidates.shift()));
-        }
-      } else if (msg.type === 'answer' && msg.sdp) {
-        if (pc.signalingState === 'have-local-offer') {
-          await pc.setRemoteDescription(new RTCSessionDescription(msg.sdp));
-          while (pendingCandidates.length > 0) {
-            await pc.addIceCandidate(new RTCIceCandidate(pendingCandidates.shift()));
-          }
-        }
-      } else if (msg.type === 'candidate' && msg.candidate) {
-        if (pc.remoteDescription) {
-          await pc.addIceCandidate(new RTCIceCandidate(msg.candidate));
-        } else {
-          pendingCandidates.push(msg.candidate);
-        }
-      }
-    } catch {
-      // Ignore stale/duplicate signaling packets
-    }
-  }
-
-  async _sendSignal(targetUid, payload) {
-    if (!this.fbDb || !this.db || !this.roomCode || !this.myUid) return;
-    const targetRef = this.fbDb.ref(this.db, `rooms/${this.roomCode}/rtc/signals/${targetUid}`);
-    await this.fbDb.push(targetRef, {
-      from: this.myUid,
-      ...payload,
-    }).catch(() => {});
+    const nextState = !this.micOn;
+    await room.localParticipant.setMicrophoneEnabled(nextState);
+    this.micOn = nextState;
+    return this.micOn;
   }
 
   leaveRoom() {
-    this.unsubs.forEach((fn) => {
+    if (this.room) {
       try {
-        fn();
+        this.room.disconnect();
       } catch {}
-    });
-    this.unsubs = [];
-
-    if (this.fbDb && this.db && this.roomCode && this.myUid) {
-      this.fbDb.remove(this.fbDb.ref(this.db, `rooms/${this.roomCode}/rtc/peers/${this.myUid}`)).catch(() => {});
-      this.fbDb.remove(this.fbDb.ref(this.db, `rooms/${this.roomCode}/rtc/signals/${this.myUid}`)).catch(() => {});
+      this.room = null;
     }
-
-    this.peers.forEach(({ pc, audioEl }) => {
-      try {
-        pc.close();
-      } catch {}
-      audioEl.remove();
-    });
-    this.peers.clear();
-
-    if (this.localStream) {
-      this.localStream.getTracks().forEach((t) => t.stop());
-      this.localStream = null;
-    }
-
+    this.attachedEls.forEach((el) => el.remove());
+    this.attachedEls.clear();
     this.micOn = false;
     this.roomCode = null;
     this.myUid = null;
-    this.knownSeatUids.clear();
   }
 }
 

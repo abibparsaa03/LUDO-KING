@@ -749,8 +749,8 @@ function enterOnlineRoom(code) {
     }
     appState.roomData = room;
 
-    const seatUids = Object.keys(room.seats || {});
-    voiceChat.joinRoom(fbService.fbDb, fbService.db, code, fbService.uid, seatUids);
+    const myName = room.seats?.[fbService.uid]?.name || $('input-nickname').value.trim() || 'Pemain';
+    voiceChat.joinRoom(code, fbService.uid, myName);
 
     // Handle quick emotes
     if (room.emote && room.emote.id !== appState.lastEmoteId) {
