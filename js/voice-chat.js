@@ -16,6 +16,7 @@ class VoiceChatManager {
     this.micOn = false;
     this.attachedEls = new Set();
     this.onStateChange = null;
+    this.onSpeakersChange = null;
   }
 
   isSupported() {
@@ -121,6 +122,11 @@ class VoiceChatManager {
         });
       });
 
+      room.on(RoomEvent.ActiveSpeakersChanged, (speakers) => {
+        const uids = new Set((speakers || []).map((p) => p.identity).filter(Boolean));
+        this.onSpeakersChange?.(uids);
+      });
+
       room.on(RoomEvent.Disconnected, () => {
         if (this.room === room) {
           this.room = null;
@@ -128,6 +134,7 @@ class VoiceChatManager {
         this._clearAttachedEls();
         this.micOn = false;
         this.onStateChange?.(false);
+        this.onSpeakersChange?.(new Set());
       });
 
       const { token, wsUrl } = await this._fetchCredentials();
@@ -205,6 +212,7 @@ class VoiceChatManager {
     this.micOn = false;
     this.roomCode = null;
     this.myUid = null;
+    this.onSpeakersChange?.(new Set());
   }
 }
 

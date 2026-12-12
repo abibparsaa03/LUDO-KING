@@ -128,6 +128,7 @@ export function createInitialGameState(playersConfig) {
     players[p.color] = {
       color: p.color,
       name: p.name,
+      avatarId: p.avatarId || null,
       isBot: Boolean(p.isBot),
       uid: p.uid || null,
       tokens: [-1, -1, -1, -1],

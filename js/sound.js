@@ -1,14 +1,29 @@
 /**
- * Lightweight Synthesized Sound Effects using Web Audio API (0 KB external audio)
+ * Sound & Music Manager:
+ * - Background music & button SFX from ./assets/*.mp3
+ * - Synthesized Web Audio API effects for dice, steps, capture, and victory
  */
+
+const AUDIO_ASSETS = {
+  bgm: './assets/bgm-game.mp3',
+  button: './assets/sfx-button.mp3',
+  gameButton: './assets/sfx-game-btn.mp3',
+};
 
 class SoundManager {
   constructor() {
-    this.enabled = true;
+    this.enabled = true; // Efek suara (SFX)
+    this.musicEnabled = true; // Musik latar (BGM)
+    this.musicVolume = 0.45; // 0.0 - 1.0
     this.ctx = null;
     this.noiseBuffer = null;
-    this.bgmTimer = null;
-    this.bgmStep = 0;
+
+    this.bgmAudio = null;
+    this.bgmShouldPlay = false;
+
+    this.rawSfxCache = new Map();
+    this.decodedSfxCache = new Map();
+    this.sfxLoadPromises = new Map();
   }
 
   _getCtx() {
@@ -79,6 +94,134 @@ class SoundManager {
     osc.stop(start + duration);
   }
 
+  async _ensureRawSfx(key, url) {
+    if (this.rawSfxCache.has(key)) return this.rawSfxCache.get(key);
+    if (this.sfxLoadPromises.has(key)) return this.sfxLoadPromises.get(key);
+
+    const p = fetch(url)
+      .then((res) => (res.ok ? res.arrayBuffer() : null))
+      .then((buf) => {
+        if (buf) this.rawSfxCache.set(key, buf);
+        return buf;
+      })
+      .catch(() => null)
+      .finally(() => {
+        this.sfxLoadPromises.delete(key);
+      });
+
+    this.sfxLoadPromises.set(key, p);
+    return p;
+  }
+
+  async _getDecodedSfx(key, url) {
+    if (this.decodedSfxCache.has(key)) return this.decodedSfxCache.get(key);
+    const ctx = this._getCtx();
+    if (!ctx) return null;
+    const raw = await this._ensureRawSfx(key, url);
+    if (!raw) return null;
+    try {
+      const decoded = await ctx.decodeAudioData(raw.slice(0));
+      this.decodedSfxCache.set(key, decoded);
+      return decoded;
+    } catch {
+      return null;
+    }
+  }
+
+  preloadSfx() {
+    this._ensureRawSfx('button', AUDIO_ASSETS.button);
+    this._ensureRawSfx('gameButton', AUDIO_ASSETS.gameButton);
+  }
+
+  _playSfxAsset(key, url, volume = 0.6) {
+    if (!this.enabled) return;
+
+    const decoded = this.decodedSfxCache.get(key);
+    const ctx = this._getCtx();
+    if (decoded && ctx) {
+      const src = ctx.createBufferSource();
+      src.buffer = decoded;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start();
+      return;
+    }
+
+    // Play immediately via HTMLAudioElement while decoding in background for future clicks
+    const audio = new Audio(url);
+    audio.volume = volume;
+    audio.play().catch(() => {});
+    this._getDecodedSfx(key, url);
+  }
+
+  // General UI button sound
+  button() {
+    this._playSfxAsset('button', AUDIO_ASSETS.button, 0.55);
+  }
+
+  // Game mode / start game button sound
+  gameButton() {
+    this._playSfxAsset('gameButton', AUDIO_ASSETS.gameButton, 0.65);
+  }
+
+  // Background Music (MP3 loop)
+  _ensureBgmAudio() {
+    if (!this.bgmAudio) {
+      const audio = new Audio(AUDIO_ASSETS.bgm);
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = this.musicVolume;
+      this.bgmAudio = audio;
+    }
+    return this.bgmAudio;
+  }
+
+  setMusicEnabled(enabled) {
+    this.musicEnabled = Boolean(enabled);
+    if (!this.musicEnabled) {
+      if (this.bgmAudio) {
+        this.bgmAudio.pause();
+      }
+    } else if (this.bgmShouldPlay) {
+      this.startBgm();
+    }
+  }
+
+  setMusicVolume(volume01) {
+    const clamped = Math.max(0, Math.min(1, Number(volume01) || 0));
+    this.musicVolume = clamped;
+    if (this.bgmAudio) {
+      this.bgmAudio.volume = clamped;
+    }
+  }
+
+  startBgm() {
+    this.bgmShouldPlay = true;
+    if (!this.musicEnabled) return;
+    const audio = this._ensureBgmAudio();
+    audio.volume = this.musicVolume;
+    if (audio.paused) {
+      audio.play().catch(() => {});
+    }
+  }
+
+  resumeBgmIfNeeded() {
+    if (this.bgmShouldPlay && this.musicEnabled && this.bgmAudio && this.bgmAudio.paused) {
+      this.bgmAudio.volume = this.musicVolume;
+      this.bgmAudio.play().catch(() => {});
+    }
+  }
+
+  stopBgm() {
+    this.bgmShouldPlay = false;
+    if (this.bgmAudio) {
+      this.bgmAudio.pause();
+      this.bgmAudio.currentTime = 0;
+    }
+  }
+
   // Realistic dice rattle & board settle
   roll() {
     const hits = [
@@ -96,35 +239,6 @@ class SoundManager {
       this._noiseClick(h.t, h.f + jitter, 2.2, 0.042, h.v);
       this._tone(h.body + Math.random() * 25, 0.032, 'triangle', h.v * 0.28, h.t, h.body * 0.65);
     });
-  }
-
-  // Gentle ambient marimba loop for gameplay
-  startBgm() {
-    if (!this.enabled || this.bgmTimer) return;
-    const melody = [
-      523.25, 659.25, 783.99, 659.25,
-      880.0, 783.99, 659.25, 587.33,
-      523.25, 659.25, 783.99, 987.77,
-      880.0, 783.99, 659.25, 523.25,
-    ];
-    const bass = [261.63, null, null, null, 220.0, null, null, null, 174.61, null, null, null, 196.0, null, null, null];
-
-    this.bgmTimer = setInterval(() => {
-      if (!this.enabled) return;
-      const idx = this.bgmStep % melody.length;
-      const note = melody[idx];
-      const bassNote = bass[idx];
-      if (note) this._tone(note, 0.28, 'sine', 0.028, 0);
-      if (bassNote) this._tone(bassNote, 0.48, 'triangle', 0.024, 0);
-      this.bgmStep++;
-    }, 360);
-  }
-
-  stopBgm() {
-    if (this.bgmTimer) {
-      clearInterval(this.bgmTimer);
-      this.bgmTimer = null;
-    }
   }
 
   // Marimba-like hop that rises gently across steps

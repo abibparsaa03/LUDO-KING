@@ -1,0 +1,50 @@
+{
+  "rules": {
+    "rooms": {
+      "$roomCode": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('status').val() === 'waiting' || data.child('seats').child(auth.uid).exists())",
+        "code": {
+          ".validate": "newData.isString() && newData.val() === $roomCode"
+        },
+        "maxPlayers": {
+          ".validate": "newData.isNumber() && newData.val() >= 2 && newData.val() <= 4"
+        },
+        "status": {
+          ".validate": "newData.val() === 'waiting' || newData.val() === 'playing' || newData.val() === 'finished'"
+        },
+        "seats": {
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 24"
+            }
+          }
+        }
+      }
+    },
+    "presence": {
+      "$uid": {
+        ".read": "auth != null",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "roomInvites": {
+      "$targetUid": {
+        ".read": "auth != null && auth.uid === $targetUid",
+        "$inviteId": {
+          ".write": "auth != null && (auth.uid === $targetUid || newData.child('fromUid').val() === auth.uid)",
+          "roomCode": {
+            ".validate": "newData.isString() && newData.val().length >= 4 && newData.val().length <= 8"
+          }
+        }
+      }
+    },
+    "matchmaking": {
+      ".read": "auth != null",
+      "$uid": {
+        ".write": "auth != null && (auth.uid === $uid || (data.exists() && data.child('status').val() === 'searching' && newData.child('status').val() === 'matched' && newData.child('matchedBy').val() === auth.uid))"
+      }
+    }
+  }
+}

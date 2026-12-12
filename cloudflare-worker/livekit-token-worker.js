@@ -99,6 +99,13 @@ export default {
       });
     }
 
+    if (!/^LUDO_[A-Z0-9]{4,8}$/.test(room) || !/^[A-Za-z0-9_-]{4,64}$/.test(uid)) {
+      return new Response(JSON.stringify({ error: 'Format room atau uid tidak valid.' }), {
+        status: 400,
+        headers: CORS_HEADERS,
+      });
+    }
+
     const token = await createLiveKitToken({
       apiKey,
       apiSecret,
