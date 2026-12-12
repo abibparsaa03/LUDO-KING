@@ -1,14 +1,16 @@
 /**
  * Konfigurasi LiveKit Voice Chat (JANGAN taruh API Secret di file ini).
  *
- * Untuk GitHub Pages (static hosting):
- * 1. Deploy file cloudflare-worker/livekit-token-worker.js ke Cloudflare Workers (gratis).
- * 2. Ganti tokenEndpoint di bawah dengan URL Worker kamu, misalnya:
- *    tokenEndpoint: 'https://ludo-token.namakamu.workers.dev'
- *
- * Jika deploy ke Vercel / Netlify, biarkan tokenEndpoint = '/api/livekit-token'.
+ * - Saat dibuka di Vercel (*.vercel.app), otomatis memakai endpoint origin yang sama ('/api/livekit-token').
+ * - Saat dibuka di GitHub Pages (github.io) atau lokal, otomatis meminta token ke backend Vercel
+ *   sehingga API Secret tetap tersimpan aman hanya di Environment Variables Vercel.
  */
+const VERCEL_TOKEN_ENDPOINT = 'https://ludo-kingsaa.vercel.app/api/livekit-token';
+
 export const LIVEKIT_CONFIG = {
   wsUrl: 'wss://ludo-king-pawngnvf.livekit.cloud',
-  tokenEndpoint: '/api/livekit-token',
+  tokenEndpoint:
+    typeof window !== 'undefined' && window.location.hostname.endsWith('.vercel.app')
+      ? '/api/livekit-token'
+      : VERCEL_TOKEN_ENDPOINT,
 };
