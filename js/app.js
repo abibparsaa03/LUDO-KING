@@ -749,8 +749,8 @@ function enterOnlineRoom(code) {
     }
     appState.roomData = room;
 
-    const seatUids = Object.keys(room.seats || {});
-    voiceChat.joinRoom(fbService.fbDb, fbService.db, code, fbService.uid, seatUids);
+    const myName = room.seats?.[fbService.uid]?.name || $('input-nickname').value.trim() || 'Pemain';
+    voiceChat.joinRoom(code, fbService.uid, myName);
 
     // Handle quick emotes
     if (room.emote && room.emote.id !== appState.lastEmoteId) {
@@ -1106,9 +1106,12 @@ function init() {
     applySettings();
   });
 
+  voiceChat.onStateChange = (isOn) => updateMicButton(isOn);
+
   const micBtn = $('btn-toggle-mic');
   if (micBtn) {
     micBtn.addEventListener('click', async () => {
+      micBtn.disabled = true;
       try {
         const isOn = await voiceChat.toggleMic();
         updateMicButton(isOn);
@@ -1116,9 +1119,17 @@ function init() {
       } catch (err) {
         updateMicButton(false);
         showToast('Gagal aktifkan mic: ' + (err.message || 'Izin ditolak'));
+      } finally {
+        micBtn.disabled = false;
       }
     });
   }
+
+  $('screen-game')?.addEventListener('pointerdown', () => {
+    if (appState.mode === 'online') {
+      voiceChat.unlockAudio();
+    }
+  });
 
   // Emotes Popover
   const emoteToggleBtn = $('btn-emote-toggle');

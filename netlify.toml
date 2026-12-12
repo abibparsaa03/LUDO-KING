@@ -1,0 +1,7 @@
+[functions]
+  directory = "netlify/functions"
+
+[[redirects]]
+  from = "/api/livekit-token"
+  to = "/.netlify/functions/livekit-token"
+  status = 200

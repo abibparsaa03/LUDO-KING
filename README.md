@@ -35,3 +35,19 @@ Lalu buka `http://localhost:8080` (atau port yang tampil) di browser.
 2. Aktifkan **Build → Realtime Database** (pilih *Start in test mode* untuk pengujian cepat, atau atur rules pada path `ludo_rooms`).
 3. Buka **Project Settings → General → Your apps → Web App (`</>`)** dan salin objek `firebaseConfig` (pastikan memiliki `apiKey` dan `databaseURL`).
 4. Anda bisa langsung menempelkan JSON `firebaseConfig` tersebut di aplikasi lewat tombol **🔥 Firebase** di pojok kanan atas halaman utama, **atau** mengisinya di `js/firebase-config.js`.
+
+## Cara Mengaktifkan Voice Chat (On Mic dengan LiveKit)
+Fitur **On Mic** saat Mabar Online menggunakan **LiveKit SFU** (`js/voice-chat.js`). Karena LiveKit membutuhkan JWT token yang ditandatangani dengan `API Secret` (tidak boleh ditaruh di file frontend GitHub), pilih salah satu opsi server token gratis berikut:
+
+### Opsi A: Hosting di GitHub Pages (pakai Cloudflare Worker gratis)
+1. Buat project gratis di [LiveKit Cloud](https://cloud.livekit.io/), lalu salin `WebSocket URL` (`wss://...livekit.cloud`), `API Key`, dan `API Secret`.
+2. Buka [Cloudflare Dashboard](https://dash.cloudflare.com/) → **Workers & Pages → Create → Create Worker**, lalu salin-tempel isi file `cloudflare-worker/livekit-token-worker.js` dan klik **Deploy**.
+3. Di menu **Settings → Variables and Secrets** pada Worker tersebut, tambahkan:
+   - `LIVEKIT_API_KEY`
+   - `LIVEKIT_API_SECRET`
+   - `LIVEKIT_URL` = `wss://nama-project-kamu.livekit.cloud`
+4. Salin URL Worker (contoh: `https://ludo-token.username.workers.dev`) dan masukkan ke `tokenEndpoint` di `js/livekit-config.js`.
+
+### Opsi B: Hosting di Vercel / Netlify
+1. Di dashboard **Vercel** atau **Netlify**, tambahkan 3 **Environment Variables**: `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET`.
+2. Deploy project ini (endpoint `/api/livekit-token` otomatis aktif via `api/livekit-token.js` atau `netlify/functions/livekit-token.js`).
