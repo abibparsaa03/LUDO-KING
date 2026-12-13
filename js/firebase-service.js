@@ -18,6 +18,7 @@ class FirebaseService {
   constructor() {
     this.app = null;
     this.auth = null;
+    this.fbAuth = null;
     this.db = null;
     this.fbDb = null;
     this.roomUnsub = null;
@@ -25,7 +26,7 @@ class FirebaseService {
     this.matchmakingUnsub = null;
     this.presenceUnsubs = new Map();
     this.uid = null;
-    this._initPromise = null;
+    this._sdkPromise = null;
     this._presenceRef = null;
   }
 
@@ -33,15 +34,15 @@ class FirebaseService {
     return Boolean(getFirebaseConfig());
   }
 
-  async init() {
+  async _ensureSdk() {
     const config = getFirebaseConfig();
     if (!config) {
       throw new Error('Firebase belum dikonfigurasi.');
     }
-    if (this.db && this.uid) return true;
-    if (this._initPromise) return this._initPromise;
+    if (this.app && this.auth && this.db) return true;
+    if (this._sdkPromise) return this._sdkPromise;
 
-    this._initPromise = (async () => {
+    this._sdkPromise = (async () => {
       const [{ initializeApp, getApps }, fbAuth, fbDb] = await Promise.all([
         import(FB_APP_URL),
         import(FB_AUTH_URL),
@@ -51,12 +52,13 @@ class FirebaseService {
       const existing = getApps();
       this.app = existing.length ? existing[0] : initializeApp(config);
       this.auth = fbAuth.getAuth(this.app);
+      this.fbAuth = fbAuth;
 
-      // Pastikan sesi Guest persisten di browser yang sama dan tunggu restore sebelum sign-in baru.
+      // Persistence resmi Firebase Auth agar sesi returning device dipulihkan otomatis.
       try {
         await fbAuth.setPersistence(this.auth, fbAuth.browserLocalPersistence);
       } catch {
-        // Fallback jika browser membatasi IndexedDB/localStorage (mode privat ketat)
+        // Fallback jika browser membatasi storage (mode privat ketat)
       }
 
       if (typeof this.auth.authStateReady === 'function') {
@@ -70,25 +72,55 @@ class FirebaseService {
         });
       }
 
-      if (!this.auth.currentUser) {
-        const cred = await fbAuth.signInAnonymously(this.auth);
-        this.uid = cred.user.uid;
-      } else {
-        this.uid = this.auth.currentUser.uid;
-      }
-
       this.db = fbDb.getDatabase(this.app);
       this.fbDb = fbDb;
-      this._setupPresence('online', null);
       return true;
     })();
 
     try {
-      return await this._initPromise;
+      return await this._sdkPromise;
     } catch (err) {
-      this._initPromise = null;
+      this._sdkPromise = null;
       throw err;
     }
+  }
+
+  /**
+   * Memeriksa apakah browser ini sudah memiliki sesi anonymous yang valid
+   * TANPA membuat akun baru secara otomatis (Revision 12).
+   */
+  async checkExistingSession() {
+    await this._ensureSdk();
+    if (this.auth.currentUser) {
+      this.uid = this.auth.currentUser.uid;
+      this._setupPresence('online', null);
+      return { restored: true, uid: this.uid };
+    }
+    this.uid = null;
+    return { restored: false, uid: null };
+  }
+
+  /**
+   * Memulai sesi Guest hanya setelah pengguna menekan tombol "Masuk sebagai Tamu".
+   */
+  async signInAsGuest() {
+    await this._ensureSdk();
+    if (!this.auth.currentUser) {
+      const cred = await this.fbAuth.signInAnonymously(this.auth);
+      this.uid = cred.user.uid;
+    } else {
+      this.uid = this.auth.currentUser.uid;
+    }
+    this._setupPresence('online', null);
+    return this.uid;
+  }
+
+  async init() {
+    const res = await this.checkExistingSession();
+    if (!res.restored || !this.uid) {
+      throw new Error('Sesi Guest belum aktif. Silakan masuk sebagai Tamu terlebih dahulu.');
+    }
+    return true;
   }
 
   async getIdToken() {
@@ -107,8 +139,10 @@ class FirebaseService {
     this.clearPresenceSubscriptions();
     this.db = null;
     this.app = null;
+    this.auth = null;
+    this.fbAuth = null;
     this.uid = null;
-    this._initPromise = null;
+    this._sdkPromise = null;
   }
 
   // ==================== PRESENCE (RTDB) ====================

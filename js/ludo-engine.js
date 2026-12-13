@@ -1,5 +1,5 @@
 /**
- * Ludo King 3D — Core Rules & Geometry Engine
+ * Ludo King 3D: Core Rules & Geometry Engine
  * Standard 15x15 Ludo board, 52-cell main track, 6-step home stretch,
  * safe star/start tiles, 3-consecutive-6 forfeit, capture & home bonus rolls.
  */

@@ -260,10 +260,26 @@ class SoundManager {
     this._tone(1318.5, 0.22, 'sine', 0.08, 0.05);
   }
 
-  // Punchy arcade capture drop
+  // Punchy arcade capture drop + disappointed descending notes (Rev 7)
   capture() {
-    this._tone(320, 0.13, 'sawtooth', 0.14, 0, 120);
-    this._tone(180, 0.2, 'triangle', 0.15, 0.09, 85);
+    this._tone(320, 0.13, 'sawtooth', 0.13, 0, 120);
+    this._tone(180, 0.2, 'triangle', 0.14, 0.09, 85);
+  }
+
+  capturedSad() {
+    const notes = [
+      { f: 392.0, d: 0.13, t: 0.0 },
+      { f: 349.23, d: 0.13, t: 0.12 },
+      { f: 311.13, d: 0.14, t: 0.24 },
+      { f: 246.94, d: 0.28, t: 0.36 },
+    ];
+    notes.forEach((n) => this._tone(n.f, n.d, 'triangle', 0.12, n.t));
+  }
+
+  // Gentle real-time chat / invite notification ping (Rev 5)
+  notify() {
+    this._tone(659.25, 0.09, 'sine', 0.09, 0);
+    this._tone(880.0, 0.13, 'sine', 0.09, 0.08);
   }
 
   // Home goal fanfare
@@ -274,10 +290,10 @@ class SoundManager {
     this._tone(1046.5, 0.26, 'sine', 0.16, 0.24);
   }
 
-  // Victory arpeggio
+  // Cheerful Victory arpeggio (Rev 7)
   win() {
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
-    notes.forEach((n, idx) => this._tone(n, 0.26, 'triangle', 0.16, idx * 0.1));
+    const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98];
+    notes.forEach((n, idx) => this._tone(n, 0.26, 'triangle', 0.15, idx * 0.095));
   }
 
   emote() {

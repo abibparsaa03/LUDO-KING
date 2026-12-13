@@ -29,6 +29,19 @@ import {
   loadSavedThemeId,
 } from './themes.js';
 import { socialService, ACHIEVEMENT_DEFS } from './social-service.js';
+import {
+  STICKER_CATEGORIES,
+  BUILTIN_STICKERS,
+  renderBuiltinStickerSvg,
+  getRecentStickers,
+  recordRecentSticker,
+  getFavoriteStickers,
+  toggleFavoriteSticker,
+  compressImageFile,
+  VoiceNoteRecorder,
+} from './stickers.js';
+
+const voiceRecorder = new VoiceNoteRecorder();
 
 // ==================== APP STATE ====================
 const appState = {
@@ -40,6 +53,7 @@ const appState = {
   pendingRemoteState: null,
   isAnimating: false,
   matchRecorded: false,
+  victoryShown: false,
   lastEmoteId: null,
   setupMode: 'local', // 'local' | 'bot'
   localPlayerCount: 2,
@@ -52,11 +66,20 @@ const appState = {
   presenceMap: new Map(),
   incomingInvites: [],
   conversations: [],
+  conversationsInitialized: false,
+  knownLastMsgAt: new Map(),
+  chatNotifPeer: null,
   activeChatPeer: null,
   activeConversationId: null,
+  pendingMedia: null, // { type: 'image'|'voice', mediaData, durationSec? }
+  isRecordingVoice: false,
+  stickerCategory: 'all',
+  customStickers: [],
+  pendingCustomStickerDataUrl: '',
   isMatchmaking: false,
   activeSpeakerUids: new Set(),
   previewPlayer: null,
+  sessionBootstrapped: false,
   settings: {
     sound: true,
     music: true,
@@ -175,52 +198,63 @@ function formatRelativeTime(ms) {
 
 let pageTransitionTimer = null;
 let pageTransitionClearTimer = null;
-function showScreen(screenId) {
+// Rev 4: Consistent ~600ms Pixel Wave page transition (respects prefers-reduced-motion)
+function playPixelWaveTransition(onMidpoint) {
+  const veil = $('page-transition');
+  const wipeGrid = $('pixel-wipe-grid');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!veil || !wipeGrid || reduced) {
+    onMidpoint?.();
+    return;
+  }
+
+  buildPixelMosaic(wipeGrid, 'pixel-wipe-block');
+  clearTimeout(pageTransitionTimer);
+  clearTimeout(pageTransitionClearTimer);
+  veil.classList.remove('is-clearing');
+  veil.classList.add('is-active');
+  void wipeGrid.offsetWidth;
+  veil.classList.add('is-covering');
+
+  pageTransitionTimer = setTimeout(() => {
+    onMidpoint?.();
+    veil.classList.remove('is-covering');
+    veil.classList.add('is-clearing');
+  }, 280);
+
+  pageTransitionClearTimer = setTimeout(() => {
+    veil.classList.remove('is-active', 'is-clearing');
+  }, 600);
+}
+
+function showScreen(screenId, withTransition = true) {
   const target = $(screenId);
   if (!target) return;
   const current = document.querySelector('.screen.active');
-  const isSwitch = current && current.id !== screenId;
+  const isSwitch = Boolean(current && current.id !== screenId);
 
-  document.querySelectorAll('.screen').forEach((el) => {
-    el.classList.remove('active', 'screen-entering');
-  });
-  target.classList.add('active');
+  const applySwap = () => {
+    document.querySelectorAll('.screen').forEach((el) => {
+      el.classList.remove('active', 'screen-entering');
+    });
+    target.classList.add('active');
 
-  if (isSwitch) {
-    const veil = $('page-transition');
-    const wipeGrid = $('pixel-wipe-grid');
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (veil && wipeGrid && !reduced) {
-      buildPixelMosaic(wipeGrid, 'pixel-wipe-block');
-      clearTimeout(pageTransitionTimer);
-      clearTimeout(pageTransitionClearTimer);
-      veil.classList.remove('is-clearing');
-      veil.classList.add('is-active');
-      void wipeGrid.offsetWidth;
-      veil.classList.add('is-covering');
-
-      pageTransitionTimer = setTimeout(() => {
-        veil.classList.remove('is-covering');
-        veil.classList.add('is-clearing');
-      }, 190);
-
-      pageTransitionClearTimer = setTimeout(() => {
-        veil.classList.remove('is-active', 'is-clearing');
-      }, 420);
+    if (screenId === 'screen-game') {
+      document.body.classList.add('in-play-screen');
+      sound.startBgm();
+    } else if (screenId === 'screen-room' || screenId === 'screen-auth') {
+      document.body.classList.add('in-play-screen');
+      sound.stopBgm();
+    } else {
+      document.body.classList.remove('in-play-screen');
+      sound.stopBgm();
     }
-    void target.offsetWidth;
-    target.classList.add('screen-entering');
-  }
+  };
 
-  if (screenId === 'screen-game') {
-    document.body.classList.add('in-play-screen');
-    sound.startBgm();
-  } else if (screenId === 'screen-room') {
-    document.body.classList.add('in-play-screen');
-    sound.stopBgm();
+  if (isSwitch && withTransition) {
+    playPixelWaveTransition(applySwap);
   } else {
-    document.body.classList.remove('in-play-screen');
-    sound.stopBgm();
+    applySwap();
   }
 }
 
@@ -309,27 +343,34 @@ function sleep(ms) {
 function switchTab(tabId) {
   const valid = ['beranda', 'peringkat', 'teman', 'profil'];
   const next = valid.includes(tabId) ? tabId : 'beranda';
-  appState.activeTab = next;
-
-  document.querySelectorAll('.tab-panel').forEach((panel) => {
-    panel.classList.toggle('active', panel.id === `tab-${next}`);
-  });
-
-  document.querySelectorAll('[data-tab]').forEach((btn) => {
-    const active = btn.dataset.tab === next;
-    btn.classList.toggle('active', active);
-    btn.setAttribute('aria-selected', String(active));
-  });
-
-  if (next === 'peringkat') {
-    refreshLeaderboard();
-  } else if (next === 'teman') {
-    refreshFriends();
-  } else if (next === 'profil') {
-    renderProfileView();
+  if (appState.activeTab === next && $(`tab-${next}`)?.classList.contains('active')) {
+    return;
   }
 
-  window.scrollTo({ top: 0, behavior: 'auto' });
+  const applyTab = () => {
+    appState.activeTab = next;
+    document.querySelectorAll('.tab-panel').forEach((panel) => {
+      panel.classList.toggle('active', panel.id === `tab-${next}`);
+    });
+
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      const active = btn.dataset.tab === next;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    if (next === 'peringkat') {
+      refreshLeaderboard();
+    } else if (next === 'teman') {
+      refreshFriends();
+    } else if (next === 'profil') {
+      renderProfileView();
+    }
+
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  };
+
+  playPixelWaveTransition(applyTab);
 }
 
 // ==================== PROFILE, AVATAR & THEME RENDERING ====================
@@ -771,7 +812,10 @@ function renderIncomingInvites() {
       const title = document.createElement('strong');
       title.textContent = `${inv.fromName || 'Teman'} mengajak mabar`;
       const sub = document.createElement('small');
-      sub.textContent = `Kode Room: ${inv.roomCode}`;
+      const minsLeft = inv.expiresAt ? Math.max(1, Math.ceil((inv.expiresAt - Date.now()) / 60000)) : null;
+      sub.textContent = minsLeft
+        ? `Kode Room: ${inv.roomCode} | Berlaku ~${minsLeft} mnt`
+        : `Kode Room: ${inv.roomCode}`;
       meta.appendChild(title);
       meta.appendChild(sub);
       left.appendChild(av);
@@ -980,7 +1024,7 @@ function renderFriendsListUI() {
   friends.forEach((friend) => {
     const presence = getPresenceInfo(friend.uid);
     const row = document.createElement('div');
-    row.className = 'list-row';
+    row.className = 'friend-card-row';
 
     const left = document.createElement('div');
     left.className = 'list-row-left';
@@ -1035,7 +1079,64 @@ function renderFriendsListUI() {
   });
 }
 
-// ==================== PRIVATE CHAT 1-ON-1 ====================
+// ==================== REAL-TIME CHAT NOTIFICATION (REV 5) ====================
+let chatNotifTimer = null;
+function showChatNotification(peer, previewText) {
+  const banner = $('chat-notif-banner');
+  if (!banner || !peer) return;
+  appState.chatNotifPeer = peer;
+  if ($('chat-notif-avatar')) $('chat-notif-avatar').innerHTML = renderAvatarSvg(peer.avatarId, 32);
+  if ($('chat-notif-sender')) $('chat-notif-sender').textContent = peer.username || 'Teman';
+  if ($('chat-notif-text')) $('chat-notif-text').textContent = previewText || 'Pesan baru masuk';
+  banner.classList.remove('hidden');
+  sound.notify();
+  clearTimeout(chatNotifTimer);
+  chatNotifTimer = setTimeout(() => {
+    banner.classList.add('hidden');
+  }, 5500);
+}
+
+function handleConversationsSnapshot(conversations) {
+  const myUid = fbService.uid;
+  appState.conversations = conversations || [];
+
+  if (!appState.conversationsInitialized) {
+    appState.conversations.forEach((c) => {
+      appState.knownLastMsgAt.set(c.id, Number(c.lastMessageAtMs) || 0);
+    });
+    appState.conversationsInitialized = true;
+  } else {
+    appState.conversations.forEach((c) => {
+      const prevAt = appState.knownLastMsgAt.get(c.id) || 0;
+      const nextAt = Number(c.lastMessageAtMs) || 0;
+      if (nextAt > prevAt) {
+        appState.knownLastMsgAt.set(c.id, nextAt);
+        const isChatOpen =
+          appState.activeConversationId === c.id &&
+          !$('modal-private-chat')?.classList.contains('hidden');
+        if (c.lastSenderId && c.lastSenderId !== myUid && !isChatOpen) {
+          const peerUid = (c.participants || []).find((u) => u !== myUid);
+          const peerInfo = c.participantInfo?.[peerUid] || {};
+          const friendFallback = (appState.friendsData.friends || []).find((f) => f.uid === peerUid);
+          if (peerUid) {
+            showChatNotification(
+              {
+                uid: peerUid,
+                username: peerInfo.username || friendFallback?.username || 'Teman',
+                avatarId: peerInfo.avatarId || friendFallback?.avatarId || DEFAULT_AVATAR_ID,
+              },
+              c.lastMessage || 'Pesan baru'
+            );
+          }
+        }
+      }
+    });
+  }
+
+  renderConversationsList();
+}
+
+// ==================== PRIVATE CHAT 1-ON-1 & MULTIMEDIA (REV 2 & 10) ====================
 function renderConversationsList() {
   const container = $('conversations-list');
   if (!container) return;
@@ -1170,10 +1271,62 @@ function renderPrivateMessages(messages) {
     const isMine = m.senderId === myUid;
     const bubble = document.createElement('div');
     bubble.className = `chat-bubble${isMine ? ' is-mine' : ''}`;
+    const msgType = m.type || 'text';
 
-    const textP = document.createElement('p');
-    textP.className = 'chat-bubble-text';
-    textP.textContent = m.text || '';
+    if (msgType === 'image' && m.mediaData) {
+      const photoBtn = document.createElement('button');
+      photoBtn.type = 'button';
+      photoBtn.className = 'chat-photo-btn';
+      photoBtn.setAttribute('aria-label', 'Lihat foto lebih besar');
+      const img = document.createElement('img');
+      img.className = 'chat-photo-thumb';
+      img.src = m.mediaData;
+      img.alt = 'Foto pesan';
+      img.loading = 'lazy';
+      photoBtn.appendChild(img);
+      photoBtn.addEventListener('click', () => {
+        if ($('lightbox-img')) $('lightbox-img').src = m.mediaData;
+        openModal('modal-image-lightbox');
+      });
+      bubble.appendChild(photoBtn);
+      if (m.text) {
+        const cap = document.createElement('p');
+        cap.className = 'chat-bubble-text';
+        cap.style.marginTop = '6px';
+        cap.textContent = m.text;
+        bubble.appendChild(cap);
+      }
+    } else if (msgType === 'voice' && m.mediaData) {
+      const wrap = document.createElement('div');
+      wrap.className = 'chat-voice-player';
+      const lbl = document.createElement('small');
+      lbl.textContent = `Voice Note (0:${String(m.durationSec || 1).padStart(2, '0')})`;
+      const audio = document.createElement('audio');
+      audio.controls = true;
+      audio.preload = 'metadata';
+      audio.src = m.mediaData;
+      wrap.appendChild(lbl);
+      wrap.appendChild(audio);
+      bubble.appendChild(wrap);
+    } else if (msgType === 'sticker') {
+      const stkWrap = document.createElement('div');
+      stkWrap.className = 'chat-sticker-msg';
+      if (m.stickerId) {
+        stkWrap.innerHTML = renderBuiltinStickerSvg(m.stickerId, 86);
+      } else if (m.mediaData) {
+        const img = document.createElement('img');
+        img.src = m.mediaData;
+        img.alt = 'Stiker kustom';
+        img.loading = 'lazy';
+        stkWrap.appendChild(img);
+      }
+      bubble.appendChild(stkWrap);
+    } else {
+      const textP = document.createElement('p');
+      textP.className = 'chat-bubble-text';
+      textP.textContent = m.text || '';
+      bubble.appendChild(textP);
+    }
 
     const meta = document.createElement('span');
     meta.className = 'chat-bubble-meta';
@@ -1181,7 +1334,6 @@ function renderPrivateMessages(messages) {
     const readTag = isMine ? (peerReadAt >= (m.createdAtMs || 0) ? ' | Dibaca' : ' | Terkirim') : '';
     meta.textContent = `${timeStr}${readTag}`;
 
-    bubble.appendChild(textP);
     bubble.appendChild(meta);
     msgBox.appendChild(bubble);
   });
@@ -1189,7 +1341,242 @@ function renderPrivateMessages(messages) {
   msgBox.scrollTop = msgBox.scrollHeight;
 }
 
+function clearPendingChatMedia() {
+  voiceRecorder.stopAndDiscard();
+  appState.isRecordingVoice = false;
+  appState.pendingMedia = null;
+  $('btn-chat-voice')?.classList.remove('is-recording');
+  const box = $('chat-media-preview');
+  if (box) {
+    box.innerHTML = '';
+    box.classList.add('hidden');
+  }
+}
+
+function renderPendingChatMedia() {
+  const box = $('chat-media-preview');
+  if (!box) return;
+  box.innerHTML = '';
+
+  if (appState.isRecordingVoice) {
+    box.classList.remove('hidden');
+    const lbl = document.createElement('strong');
+    lbl.id = 'voice-rec-timer';
+    lbl.textContent = 'Merekam 0:00 / 0:15';
+    const actions = document.createElement('div');
+    actions.className = 'chat-preview-actions';
+
+    const btnStop = document.createElement('button');
+    btnStop.type = 'button';
+    btnStop.className = 'button button-gold btn-xs';
+    btnStop.textContent = 'Stop';
+    btnStop.addEventListener('click', stopVoiceRecordingForPreview);
+
+    const btnCancel = document.createElement('button');
+    btnCancel.type = 'button';
+    btnCancel.className = 'button button-dark btn-xs';
+    btnCancel.textContent = 'Batal';
+    btnCancel.addEventListener('click', clearPendingChatMedia);
+
+    actions.appendChild(btnStop);
+    actions.appendChild(btnCancel);
+    box.appendChild(lbl);
+    box.appendChild(actions);
+    return;
+  }
+
+  const pending = appState.pendingMedia;
+  if (!pending) {
+    box.classList.add('hidden');
+    return;
+  }
+
+  box.classList.remove('hidden');
+  if (pending.type === 'image') {
+    const img = document.createElement('img');
+    img.src = pending.mediaData;
+    img.alt = 'Pratinjau foto';
+    box.appendChild(img);
+  } else if (pending.type === 'voice') {
+    const audio = document.createElement('audio');
+    audio.controls = true;
+    audio.src = pending.mediaData;
+    box.appendChild(audio);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'chat-preview-actions';
+  const btnSend = document.createElement('button');
+  btnSend.type = 'button';
+  btnSend.className = 'button button-gold btn-xs';
+  btnSend.textContent = 'Kirim';
+  btnSend.addEventListener('click', async () => {
+    if (!appState.activeChatPeer || !appState.pendingMedia) return;
+    btnSend.disabled = true;
+    btnSend.textContent = 'Mengirim...';
+    try {
+      const caption = $('input-private-chat')?.value.trim() || '';
+      await socialService.sendPrivateMessage(appState.activeChatPeer, {
+        ...appState.pendingMedia,
+        text: pending.type === 'image' ? caption : '',
+      });
+      if (pending.type === 'image' && $('input-private-chat')) $('input-private-chat').value = '';
+      clearPendingChatMedia();
+    } catch (err) {
+      btnSend.disabled = false;
+      btnSend.textContent = 'Coba Lagi';
+      showAppToast(err.message || 'Gagal mengirim media.', 'error');
+    }
+  });
+
+  const btnCancel = document.createElement('button');
+  btnCancel.type = 'button';
+  btnCancel.className = 'button button-dark btn-xs';
+  btnCancel.textContent = 'Batal';
+  btnCancel.addEventListener('click', clearPendingChatMedia);
+
+  actions.appendChild(btnSend);
+  actions.appendChild(btnCancel);
+  box.appendChild(actions);
+}
+
+async function stopVoiceRecordingForPreview() {
+  try {
+    const res = await voiceRecorder.stop();
+    appState.isRecordingVoice = false;
+    $('btn-chat-voice')?.classList.remove('is-recording');
+    appState.pendingMedia = {
+      type: 'voice',
+      mediaData: res.dataUrl,
+      durationSec: res.durationSec,
+    };
+    renderPendingChatMedia();
+  } catch (err) {
+    clearPendingChatMedia();
+    showAppToast(err.message || 'Rekaman gagal diproses.', 'error');
+  }
+}
+
+function renderStickerDrawer() {
+  const catGroup = $('sticker-category-group');
+  const grid = $('sticker-picker-grid');
+  if (!catGroup || !grid) return;
+
+  catGroup.innerHTML = '';
+  STICKER_CATEGORIES.forEach((cat) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `pill-btn${appState.stickerCategory === cat.id ? ' active' : ''}`;
+    btn.textContent = cat.label;
+    btn.addEventListener('click', () => {
+      appState.stickerCategory = cat.id;
+      renderStickerDrawer();
+    });
+    catGroup.appendChild(btn);
+  });
+
+  grid.innerHTML = '';
+  const favSet = new Set(getFavoriteStickers());
+  const recentIds = getRecentStickers();
+
+  if (appState.stickerCategory === 'custom') {
+    if (appState.customStickers.length === 0) {
+      const p = document.createElement('p');
+      p.className = 'empty-hint';
+      p.style.gridColumn = '1 / -1';
+      p.textContent = 'Belum ada stiker kustom. Tekan "+ Buat" untuk membuat stiker dari foto.';
+      grid.appendChild(p);
+      return;
+    }
+    appState.customStickers.forEach((stk) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'sticker-tile';
+      const img = document.createElement('img');
+      img.src = stk.dataUrl;
+      img.alt = stk.label || 'Stiker kustom';
+      btn.appendChild(img);
+      btn.addEventListener('click', async () => {
+        if (!appState.activeChatPeer) return;
+        try {
+          await socialService.sendPrivateMessage(appState.activeChatPeer, {
+            type: 'sticker',
+            mediaData: stk.dataUrl,
+          });
+          $('chat-sticker-drawer')?.classList.add('hidden');
+          $('btn-chat-sticker')?.setAttribute('aria-expanded', 'false');
+        } catch (err) {
+          showAppToast(err.message || 'Gagal mengirim stiker.', 'error');
+        }
+      });
+      grid.appendChild(btn);
+    });
+    return;
+  }
+
+  let items = BUILTIN_STICKERS;
+  if (appState.stickerCategory === 'recent') {
+    items = recentIds.map((id) => BUILTIN_STICKERS.find((s) => s.id === id)).filter(Boolean);
+  } else if (appState.stickerCategory === 'fav') {
+    items = BUILTIN_STICKERS.filter((s) => favSet.has(s.id));
+  } else if (appState.stickerCategory !== 'all') {
+    items = BUILTIN_STICKERS.filter((s) => s.category === appState.stickerCategory);
+  }
+
+  if (items.length === 0) {
+    const p = document.createElement('p');
+    p.className = 'empty-hint';
+    p.style.gridColumn = '1 / -1';
+    p.textContent = 'Belum ada stiker pada kategori ini.';
+    grid.appendChild(p);
+    return;
+  }
+
+  items.forEach((stk) => {
+    const tile = document.createElement('div');
+    tile.className = 'sticker-tile';
+
+    const sendBtn = document.createElement('button');
+    sendBtn.type = 'button';
+    sendBtn.style.cssText = 'background:transparent;border:0;padding:0;width:100%;display:grid;place-items:center;';
+    sendBtn.setAttribute('aria-label', `Kirim stiker ${stk.name}`);
+    sendBtn.innerHTML = renderBuiltinStickerSvg(stk.id, 54);
+    sendBtn.addEventListener('click', async () => {
+      if (!appState.activeChatPeer) return;
+      try {
+        recordRecentSticker(stk.id);
+        await socialService.sendPrivateMessage(appState.activeChatPeer, {
+          type: 'sticker',
+          stickerId: stk.id,
+        });
+        $('chat-sticker-drawer')?.classList.add('hidden');
+        $('btn-chat-sticker')?.setAttribute('aria-expanded', 'false');
+      } catch (err) {
+        showAppToast(err.message || 'Gagal mengirim stiker.', 'error');
+      }
+    });
+
+    const favBtn = document.createElement('button');
+    favBtn.type = 'button';
+    favBtn.className = 'sticker-fav-btn';
+    favBtn.setAttribute('aria-label', favSet.has(stk.id) ? 'Hapus dari favorit' : 'Simpan ke favorit');
+    favBtn.textContent = favSet.has(stk.id) ? '★' : '☆';
+    favBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleFavoriteSticker(stk.id);
+      renderStickerDrawer();
+    });
+
+    tile.appendChild(sendBtn);
+    tile.appendChild(favBtn);
+    grid.appendChild(tile);
+  });
+}
+
 function closePrivateChat() {
+  clearPendingChatMedia();
+  $('chat-sticker-drawer')?.classList.add('hidden');
+  $('btn-chat-sticker')?.setAttribute('aria-expanded', 'false');
   socialService.unsubscribeMessages();
   appState.activeChatPeer = null;
   appState.activeConversationId = null;
@@ -1358,7 +1745,7 @@ function openInviteFriendsModal() {
   friends.forEach((friend) => {
     const presence = getPresenceInfo(friend.uid);
     const row = document.createElement('div');
-    row.className = 'list-row';
+    row.className = 'friend-card-row';
     const left = document.createElement('div');
     left.className = 'list-row-left';
     const av = document.createElement('span');
@@ -1644,6 +2031,62 @@ async function handleRollDice() {
   await performDiceRoll();
 }
 
+function triggerDiceBounce() {
+  const scene = $('dice-scene');
+  if (!scene || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  scene.classList.remove('landing');
+  void scene.offsetWidth;
+  scene.classList.add('landing');
+  setTimeout(() => scene.classList.remove('landing'), 380);
+}
+
+async function triggerCaptureFx(capturedEntries) {
+  if (!capturedEntries || capturedEntries.length === 0) return;
+  const fxLayer = $('board-fx-layer');
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  sound.capture();
+  sound.capturedSad();
+
+  if (reduced) return;
+
+  for (const item of capturedEntries) {
+    const tokenEl = $(`token-${item.color}-${item.tokenIdx}`);
+    const [impactR, impactC] = item.fromCoords || getTokenCoords(item.color, item.tokenIdx, item.prevStep ?? 0);
+    if (fxLayer && Number.isFinite(impactR) && Number.isFinite(impactC)) {
+      const burst = document.createElement('div');
+      burst.className = 'capture-burst';
+      burst.style.left = `${((impactC + 0.5) / 15) * 100}%`;
+      burst.style.top = `${((impactR + 0.5) / 15) * 100}%`;
+      fxLayer.appendChild(burst);
+      setTimeout(() => burst.remove(), 480);
+    }
+
+    if (tokenEl) {
+      const [baseR, baseC] = getTokenCoords(item.color, item.tokenIdx, -1);
+      tokenEl.classList.add('captured-return');
+      tokenEl.style.left = `${((baseC + 0.5) / 15) * 100}%`;
+      tokenEl.style.top = `${((baseR + 0.5) / 15) * 100}%`;
+    }
+  }
+  await sleep(420);
+}
+
+function spawnVictoryConfetti() {
+  const host = $('victory-confetti');
+  if (!host || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  host.innerHTML = '';
+  const palette = ['#ffd23f', '#e63946', '#2dc653', '#3a86ff', '#ffffff'];
+  for (let i = 0; i < 24; i++) {
+    const p = document.createElement('span');
+    p.className = 'confetti-piece';
+    p.style.left = `${(i * 4.2 + (i % 3) * 1.5) % 96}%`;
+    p.style.background = palette[i % palette.length];
+    p.style.animationDelay = `${(i % 6) * 120}ms`;
+    host.appendChild(p);
+  }
+}
+
 async function performDiceRoll() {
   const gs = appState.gameState;
   appState.isAnimating = true;
@@ -1659,6 +2102,7 @@ async function performDiceRoll() {
   const rolled = Math.floor(Math.random() * 6) + 1;
   const result = processDiceRoll(gs, rolled);
   diceEl.setAttribute('data-value', String(rolled));
+  triggerDiceBounce();
   showToast(gs.lastEvent);
 
   appState.isAnimating = false;
@@ -1748,13 +2192,15 @@ async function performTokenMove(color, tokenIdx) {
   await animateTokenSteps(color, tokenIdx, oldStep, outcome.newStep);
 
   if (outcome.captured.length > 0) {
-    sound.capture();
+    const impactCoords = getTokenCoords(color, tokenIdx, outcome.newStep);
+    await triggerCaptureFx(
+      outcome.captured.map((c) => ({ ...c, fromCoords: impactCoords }))
+    );
   } else if (outcome.reachedHome) {
     sound.home();
   } else if (outcome.newStep >= 0 && outcome.newStep <= 50 && SAFE_GLOBAL_INDICES.has(getGlobalIndex(color, outcome.newStep))) {
     sound.safe();
   }
-  if (outcome.gameFinished) sound.win();
 
   showToast(gs.lastEvent);
   appState.isAnimating = false;
@@ -1823,10 +2269,21 @@ function showVictoryModal(gs) {
     list.appendChild(row);
   });
 
+  const myRank = resolveLocalPlayerRank(gs);
+  const titleEl = $('victory-modal-title');
+  if (titleEl) {
+    titleEl.textContent = myRank === 1 ? 'Selamat! Kamu Menang!' : 'Permainan Selesai!';
+  }
+
+  if (!appState.victoryShown) {
+    appState.victoryShown = true;
+    sound.win();
+    spawnVictoryConfetti();
+  }
+
   const xpNote = $('victory-xp-note');
   if (!appState.matchRecorded) {
     appState.matchRecorded = true;
-    const myRank = resolveLocalPlayerRank(gs);
     if (myRank) {
       socialService
         .recordMatchResult({
@@ -1963,6 +2420,7 @@ function startLocalOrBotGame() {
   appState.mode = appState.setupMode;
   appState.roomCode = null;
   appState.matchRecorded = false;
+  appState.victoryShown = false;
   $('victory-xp-note')?.classList.add('hidden');
   appState.gameState = createInitialGameState(playersConfig);
 
@@ -2026,6 +2484,7 @@ function enterOnlineRoom(code) {
   appState.mode = 'online';
   appState.roomCode = code;
   appState.matchRecorded = false;
+  appState.victoryShown = false;
   $('victory-xp-note')?.classList.add('hidden');
   $('display-room-code').textContent = code;
   showScreen('screen-room');
@@ -2077,7 +2536,7 @@ async function applyRemoteGameState(nextGs) {
   }
 
   let moved = null;
-  let capturedAny = false;
+  const capturedList = [];
   for (const color of nextGs.activeColors || []) {
     const prevTokens = prevGs.players?.[color]?.tokens || [];
     const nextTokens = nextGs.players?.[color]?.tokens || [];
@@ -2088,7 +2547,12 @@ async function applyRemoteGameState(nextGs) {
         if (nextStep > prevStep) {
           moved = { color, idx, fromStep: prevStep, toStep: nextStep };
         } else if (nextStep === -1 && prevStep >= 0) {
-          capturedAny = true;
+          capturedList.push({
+            color,
+            tokenIdx: idx,
+            prevStep,
+            fromCoords: getTokenCoords(color, idx, prevStep),
+          });
         }
       }
     }
@@ -2105,14 +2569,16 @@ async function applyRemoteGameState(nextGs) {
     sound.roll();
     await sleep(appState.settings.fastAnim ? 240 : 400);
     diceEl.classList.remove('rolling');
+    diceEl.setAttribute('data-value', String(nextGs.diceValue || 1));
+    triggerDiceBounce();
     appState.isAnimating = false;
   }
 
   if (moved) {
     appState.isAnimating = true;
     await animateTokenSteps(moved.color, moved.idx, moved.fromStep, moved.toStep);
-    if (capturedAny) {
-      sound.capture();
+    if (capturedList.length > 0) {
+      await triggerCaptureFx(capturedList);
     } else if (moved.toStep === 56) {
       sound.home();
     } else if (
@@ -2122,7 +2588,6 @@ async function applyRemoteGameState(nextGs) {
     ) {
       sound.safe();
     }
-    if (nextGs.status === 'finished') sound.win();
     appState.isAnimating = false;
   }
 
@@ -2265,6 +2730,10 @@ async function leaveToLobby() {
   appState.roomCode = null;
   appState.roomData = null;
   appState.gameState = null;
+  appState.victoryShown = false;
+  appState.matchRecorded = false;
+  $('game-more-popover')?.classList.add('hidden');
+  $('btn-game-more')?.setAttribute('aria-expanded', 'false');
   closeModal('modal-victory');
   closeModal('modal-invite-friends');
   showScreen('screen-lobby');
@@ -2318,6 +2787,46 @@ function applySettings() {
   }
 }
 
+// ==================== SESSION BOOTSTRAP (REV 12) ====================
+async function bootstrapSignedInApp() {
+  if (appState.sessionBootstrapped) {
+    showScreen('screen-lobby', false);
+    return;
+  }
+  appState.sessionBootstrapped = true;
+
+  try {
+    const profile = await socialService.initProfile();
+    appState.selectedAvatarId = profile.avatar?.avatarId || DEFAULT_AVATAR_ID;
+    appState.selectedThemeId = profile.preferences?.themeId || loadSavedThemeId();
+    applyTheme(appState.selectedThemeId, true);
+    syncProfileUI();
+    if ($('onlineStatus')) $('onlineStatus').textContent = 'Terhubung ke Firebase';
+
+    fbService.subscribeInvites((invites) => {
+      appState.incomingInvites = invites;
+      renderIncomingInvites();
+    });
+
+    socialService.subscribeConversations((conversations) => {
+      handleConversationsSnapshot(conversations);
+    });
+
+    socialService
+      .loadCustomStickers()
+      .then((list) => {
+        appState.customStickers = list || [];
+      })
+      .catch(() => {});
+
+    refreshFriends().catch(() => {});
+  } catch {
+    if ($('onlineStatus')) $('onlineStatus').textContent = 'Mode offline (coba lagi saat mabar)';
+  }
+
+  showScreen('screen-lobby', false);
+}
+
 // ==================== EVENT WIRING ====================
 function init() {
   applyTheme(appState.selectedThemeId, false);
@@ -2328,31 +2837,64 @@ function init() {
   applySettings();
   syncProfileUI();
 
-  // Initialize persistent Guest Auth + Firestore Profile + RTDB Invites in background
-  socialService
-    .initProfile()
-    .then((profile) => {
-      appState.selectedAvatarId = profile.avatar?.avatarId || DEFAULT_AVATAR_ID;
-      appState.selectedThemeId = profile.preferences?.themeId || loadSavedThemeId();
-      applyTheme(appState.selectedThemeId, true);
-      syncProfileUI();
-      if ($('onlineStatus')) $('onlineStatus').textContent = 'Terhubung ke Firebase';
-
-      fbService.subscribeInvites((invites) => {
-        appState.incomingInvites = invites;
-        renderIncomingInvites();
-      });
-
-      socialService.subscribeConversations((conversations) => {
-        appState.conversations = conversations;
-        renderConversationsList();
-      });
-
-      refreshFriends().catch(() => {});
+  // Rev 12: Periksa sesi anonymous yang tersimpan sebelum memutuskan Auth Screen vs Home
+  fbService
+    .checkExistingSession()
+    .then(async (session) => {
+      if (session.restored && session.uid) {
+        await bootstrapSignedInApp();
+      } else {
+        showScreen('screen-auth', false);
+      }
     })
     .catch(() => {
-      if ($('onlineStatus')) $('onlineStatus').textContent = 'Mode offline (coba lagi saat mabar)';
+      showScreen('screen-auth', false);
+    })
+    .finally(() => {
+      $('auth-checking')?.classList.add('hidden');
     });
+
+  // Guest Login button (only creates anonymous UID on explicit user action)
+  $('btn-login-guest')?.addEventListener('click', async () => {
+    const btn = $('btn-login-guest');
+    const errBox = $('auth-error-msg');
+    if (errBox) {
+      errBox.textContent = '';
+      errBox.classList.add('hidden');
+    }
+    btn.disabled = true;
+    btn.textContent = 'Menyiapkan sesi tamu...';
+    try {
+      await fbService.signInAsGuest();
+      await bootstrapSignedInApp();
+      showAppToast('Berhasil masuk sebagai Tamu.', 'success');
+    } catch (err) {
+      const msg =
+        err?.code === 'auth/network-request-failed'
+          ? 'Koneksi internet tidak tersedia. Periksa jaringan kamu lalu coba lagi.'
+          : err?.code === 'auth/operation-not-allowed'
+          ? 'Anonymous Auth belum diaktifkan di Firebase Console.'
+          : err?.message || 'Gagal memulai sesi tamu. Coba lagi.';
+      if (errBox) {
+        errBox.textContent = msg;
+        errBox.classList.remove('hidden');
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Masuk sebagai Tamu';
+    }
+  });
+
+  // Real-time chat notification banner click / close (Rev 5)
+  $('btn-chat-notif-open')?.addEventListener('click', () => {
+    $('chat-notif-banner')?.classList.add('hidden');
+    if (appState.chatNotifPeer) {
+      openPrivateChat(appState.chatNotifPeer);
+    }
+  });
+  $('btn-chat-notif-close')?.addEventListener('click', () => {
+    $('chat-notif-banner')?.classList.add('hidden');
+  });
 
   // Tab switching (Desktop + Mobile bottom nav + quick jump links)
   document.querySelectorAll('[data-tab]').forEach((btn) => {
@@ -2568,8 +3110,121 @@ function init() {
     }
   });
 
-  // Private Chat modal form & close
+  // Private Chat modal form, multimedia tools & close (Rev 10)
   $('btn-close-private-chat')?.addEventListener('click', closePrivateChat);
+  $('btn-chat-photo')?.addEventListener('click', () => {
+    $('chat-sticker-drawer')?.classList.add('hidden');
+    $('btn-chat-sticker')?.setAttribute('aria-expanded', 'false');
+    $('input-chat-photo')?.click();
+  });
+  $('input-chat-photo')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, { maxDim: 720, maxBytes: 150000 });
+      clearPendingChatMedia();
+      appState.pendingMedia = { type: 'image', mediaData: dataUrl };
+      renderPendingChatMedia();
+    } catch (err) {
+      showAppToast(err.message || 'Gagal memproses foto.', 'error');
+    }
+  });
+
+  $('btn-chat-voice')?.addEventListener('click', async () => {
+    $('chat-sticker-drawer')?.classList.add('hidden');
+    $('btn-chat-sticker')?.setAttribute('aria-expanded', 'false');
+    if (appState.isRecordingVoice) {
+      await stopVoiceRecordingForPreview();
+      return;
+    }
+    try {
+      clearPendingChatMedia();
+      appState.isRecordingVoice = true;
+      $('btn-chat-voice')?.classList.add('is-recording');
+      renderPendingChatMedia();
+      await voiceRecorder.start({
+        onTick: (sec) => {
+          const t = $('voice-rec-timer');
+          if (t) t.textContent = `Merekam 0:${String(sec).padStart(2, '0')} / 0:15`;
+        },
+        onAutoStop: () => stopVoiceRecordingForPreview(),
+      });
+    } catch (err) {
+      clearPendingChatMedia();
+      showAppToast(err.message || 'Izin mikrofon ditolak atau tidak tersedia.', 'error');
+    }
+  });
+
+  $('btn-chat-sticker')?.addEventListener('click', () => {
+    const drawer = $('chat-sticker-drawer');
+    if (!drawer) return;
+    const willOpen = drawer.classList.contains('hidden');
+    drawer.classList.toggle('hidden', !willOpen);
+    $('btn-chat-sticker')?.setAttribute('aria-expanded', String(willOpen));
+    if (willOpen) renderStickerDrawer();
+  });
+
+  $('btn-open-sticker-creator')?.addEventListener('click', () => {
+    appState.pendingCustomStickerDataUrl = '';
+    if ($('input-custom-sticker-file')) $('input-custom-sticker-file').value = '';
+    $('custom-sticker-preview-wrap')?.classList.add('hidden');
+    $('custom-sticker-error')?.classList.add('hidden');
+    if ($('btn-save-custom-sticker')) $('btn-save-custom-sticker').disabled = true;
+    openModal('modal-sticker-creator');
+  });
+
+  $('input-custom-sticker-file')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    const errEl = $('custom-sticker-error');
+    if (errEl) errEl.classList.add('hidden');
+    if (!file) return;
+    try {
+      const dataUrl = await compressImageFile(file, {
+        maxDim: 128,
+        maxBytes: 80000,
+        squareCrop: true,
+      });
+      appState.pendingCustomStickerDataUrl = dataUrl;
+      if ($('custom-sticker-preview-img')) $('custom-sticker-preview-img').src = dataUrl;
+      $('custom-sticker-preview-wrap')?.classList.remove('hidden');
+      if ($('btn-save-custom-sticker')) $('btn-save-custom-sticker').disabled = false;
+    } catch (err) {
+      appState.pendingCustomStickerDataUrl = '';
+      if ($('btn-save-custom-sticker')) $('btn-save-custom-sticker').disabled = true;
+      if (errEl) {
+        errEl.textContent = err.message || 'Gagal memproses stiker.';
+        errEl.classList.remove('hidden');
+      }
+    }
+  });
+
+  $('btn-save-custom-sticker')?.addEventListener('click', async () => {
+    if (!appState.pendingCustomStickerDataUrl) return;
+    const btn = $('btn-save-custom-sticker');
+    btn.disabled = true;
+    btn.textContent = 'Menyimpan...';
+    try {
+      const saved = await socialService.saveCustomSticker(appState.pendingCustomStickerDataUrl);
+      appState.customStickers = [saved, ...appState.customStickers];
+      closeModal('modal-sticker-creator');
+      if (appState.activeChatPeer) {
+        await socialService.sendPrivateMessage(appState.activeChatPeer, {
+          type: 'sticker',
+          mediaData: saved.dataUrl,
+        });
+      }
+      $('chat-sticker-drawer')?.classList.add('hidden');
+      $('btn-chat-sticker')?.setAttribute('aria-expanded', 'false');
+      showAppToast('Stiker kustom tersimpan & terkirim.', 'success');
+    } catch (err) {
+      showAppToast(err.message || 'Gagal menyimpan stiker kustom.', 'error');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Simpan & Kirim';
+    }
+  });
+
   $('form-private-chat')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const input = $('input-private-chat');
@@ -2587,6 +3242,34 @@ function init() {
     } finally {
       if (sendBtn) sendBtn.disabled = false;
     }
+  });
+
+  // Gameplay Mobile Overflow Menu (Rev 9)
+  const gameMoreBtn = $('btn-game-more');
+  const gameMorePop = $('game-more-popover');
+  if (gameMoreBtn && gameMorePop) {
+    gameMoreBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = gameMorePop.classList.contains('hidden');
+      gameMorePop.classList.toggle('hidden', !willOpen);
+      gameMoreBtn.setAttribute('aria-expanded', String(willOpen));
+    });
+    document.addEventListener('click', (e) => {
+      if (!gameMorePop.classList.contains('hidden') && !e.target.closest('.game-more-wrap')) {
+        gameMorePop.classList.add('hidden');
+        gameMoreBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+  $('btn-more-rules')?.addEventListener('click', () => {
+    gameMorePop?.classList.add('hidden');
+    gameMoreBtn?.setAttribute('aria-expanded', 'false');
+    openModal('modal-rules');
+  });
+  $('btn-more-settings')?.addEventListener('click', () => {
+    gameMorePop?.classList.add('hidden');
+    gameMoreBtn?.setAttribute('aria-expanded', 'false');
+    openModal('modal-settings');
   });
 
   // Local setup modal
@@ -2642,6 +3325,8 @@ function init() {
       document.querySelectorAll('.modal:not(.hidden)').forEach((m) => m.classList.add('hidden'));
       $('emote-popover')?.classList.add('hidden');
       $('btn-emote-toggle')?.setAttribute('aria-expanded', 'false');
+      $('game-more-popover')?.classList.add('hidden');
+      $('btn-game-more')?.setAttribute('aria-expanded', 'false');
       return;
     }
     if (e.code === 'Space' && $('screen-game').classList.contains('active')) {

@@ -25,7 +25,7 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 
-<body>
+<body class="in-play-screen">
   <!-- Splash Screen 8-Bit -->
   <div id="splash-screen" class="splash-screen pixel-8bit" aria-hidden="true">
     <div class="splash-pixel-bg"></div>
@@ -58,8 +58,51 @@
   <!-- Global Accessible Toast (replaces window.alert) -->
   <div id="app-toast" class="app-toast hidden" role="status" aria-live="polite" aria-atomic="true"></div>
 
+  <!-- Real-time Chat Notification Popup (Rev 5) -->
+  <div id="chat-notif-banner" class="chat-notif-banner pixel-frame hidden" role="status" aria-live="polite">
+    <button type="button" class="chat-notif-main" id="btn-chat-notif-open">
+      <span class="avatar-box avatar-sm" id="chat-notif-avatar"></span>
+      <span class="chat-notif-copy">
+        <strong id="chat-notif-sender">Teman</strong>
+        <small id="chat-notif-text">Pesan baru</small>
+      </span>
+    </button>
+    <button type="button" class="chat-notif-close" id="btn-chat-notif-close" aria-label="Tutup notifikasi">&times;</button>
+  </div>
+
+  <!-- Session Checking State (Rev 12: prevents login screen flicker for returning users) -->
+  <div id="auth-checking" class="auth-checking" role="status" aria-live="polite">
+    <div class="auth-checking-card pixel-frame">
+      <img src="assets/logo.svg" alt="Ludo King 3D" width="44" height="44" />
+      <p>Memeriksa sesi pemain...</p>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 0: GUEST LOGIN ENTRY (REV 12) ==================== -->
+  <section id="screen-auth" class="screen">
+    <main class="auth-shell">
+      <div class="auth-card pixel-frame">
+        <div class="auth-logo-wrap">
+          <img src="assets/logo.svg" alt="Ludo King 3D" width="56" height="56" />
+        </div>
+        <h1 class="auth-title">LUDO KING <span>3D</span></h1>
+        <p class="auth-subtitle">Main Ludo 3D bareng teman secara online, pass &amp; play lokal, atau tantang komputer.</p>
+
+        <div id="auth-error-msg" class="inline-feedback error hidden" role="alert"></div>
+
+        <button type="button" id="btn-login-guest" class="button button-gold auth-cta" data-sound="game">
+          Masuk sebagai Tamu
+        </button>
+
+        <p class="auth-disclaimer">
+          Sesi tamu tersimpan otomatis di browser perangkat ini sehingga profil, teman, dan riwayat chat akan dipulihkan saat kamu kembali. Menghapus data situs atau berpindah perangkat akan membuat sesi tamu baru.
+        </p>
+      </div>
+    </main>
+  </section>
+
   <!-- ==================== SCREEN 1: MAIN HUB (4 TABS) ==================== -->
-  <section id="screen-lobby" class="screen active">
+  <section id="screen-lobby" class="screen">
     <div class="app-shell">
       <header class="topbar pixel-frame">
         <a class="brand" href="#tab-beranda" id="brand-home-link" aria-label="Ludo King 3D Beranda">
@@ -654,7 +697,7 @@
             <line x1="21" y1="12" x2="9" y2="12" />
           </svg>
         </button>
-        <div id="game-room-badge" class="room-badge hidden">Room: <strong id="game-room-code">------</strong></div>
+        <div id="game-room-badge" class="room-badge hidden"><span class="room-badge-lbl">Room:</span> <strong id="game-room-code">------</strong></div>
       </div>
 
       <div class="turn-banner" id="turn-banner" role="status" aria-live="polite">
@@ -706,7 +749,7 @@
             <line x1="17" y1="9" x2="23" y2="15" />
           </svg>
         </button>
-        <button type="button" id="btn-rules-game" class="btn-icon" title="Peraturan"
+        <button type="button" id="btn-rules-game" class="btn-icon secondary-game-ctrl" title="Peraturan"
           aria-label="Buka peraturan permainan">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round">
@@ -714,7 +757,7 @@
             <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
           </svg>
         </button>
-        <button type="button" id="btn-settings-game" class="btn-icon" title="Pengaturan" aria-label="Buka pengaturan">
+        <button type="button" id="btn-settings-game" class="btn-icon secondary-game-ctrl" title="Pengaturan" aria-label="Buka pengaturan">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
             stroke-linejoin="round">
             <circle cx="12" cy="12" r="3" />
@@ -722,6 +765,20 @@
               d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
           </svg>
         </button>
+        <div class="game-more-wrap">
+          <button type="button" id="btn-game-more" class="btn-icon mobile-more-ctrl" title="Menu lainnya"
+            aria-label="Menu permainan lainnya" aria-expanded="false">
+            <svg viewBox="0 0 24 24" fill="currentColor">
+              <circle cx="12" cy="5" r="2" />
+              <circle cx="12" cy="12" r="2" />
+              <circle cx="12" cy="19" r="2" />
+            </svg>
+          </button>
+          <div id="game-more-popover" class="game-more-popover hidden" role="menu">
+            <button type="button" class="more-menu-item" id="btn-more-rules">Peraturan</button>
+            <button type="button" class="more-menu-item" id="btn-more-settings">Pengaturan</button>
+          </div>
+        </div>
       </div>
     </header>
 
@@ -758,6 +815,7 @@
             <div id="ludo-board" class="ludo-board">
               <div id="board-cells" class="board-cells"></div>
               <div id="board-tokens" class="board-tokens"></div>
+              <div id="board-fx-layer" class="board-fx-layer" aria-hidden="true"></div>
             </div>
           </div>
         </div>
@@ -916,12 +974,70 @@
       <div class="chat-messages" id="private-chat-messages" aria-live="polite">
         <p class="empty-hint">Memuat percakapan...</p>
       </div>
+      <div id="chat-media-preview" class="chat-media-preview hidden"></div>
+      <div id="chat-sticker-drawer" class="chat-sticker-drawer hidden">
+        <div class="sticker-drawer-head">
+          <div class="pill-group sticker-cats" id="sticker-category-group"></div>
+          <button type="button" class="button button-gold btn-xs" id="btn-open-sticker-creator">+ Buat</button>
+        </div>
+        <div class="sticker-grid" id="sticker-picker-grid"></div>
+      </div>
       <form id="form-private-chat" class="chat-form">
+        <input type="file" id="input-chat-photo" accept="image/*" class="sr-only" />
+        <button type="button" class="btn-icon chat-tool-btn" id="btn-chat-photo" title="Kirim Foto" aria-label="Pilih foto untuk dikirim">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M21 15l-5-5L5 20"/></svg>
+        </button>
+        <button type="button" class="btn-icon chat-tool-btn" id="btn-chat-voice" title="Rekam Voice Note" aria-label="Rekam pesan suara">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+        </button>
+        <button type="button" class="btn-icon chat-tool-btn" id="btn-chat-sticker" title="Stiker" aria-label="Buka pemilih stiker" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><line x1="9" y1="9" x2="9.01" y2="9"/><line x1="15" y1="9" x2="15.01" y2="9"/></svg>
+        </button>
         <label for="input-private-chat" class="sr-only">Tulis pesan privat</label>
         <input id="input-private-chat" class="field-input" maxlength="500" placeholder="Tulis pesan..."
           autocomplete="off" />
         <button type="submit" class="button button-gold" id="btn-send-private-chat">Kirim</button>
       </form>
+    </div>
+  </div>
+
+  <!-- Photo Message Lightbox (Rev 10) -->
+  <div id="modal-image-lightbox" class="modal hidden" role="dialog" aria-modal="true" aria-label="Pratinjau foto">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card lightbox-card pixel-frame">
+      <div class="modal-header">
+        <span class="modal-kicker">FOTO CHAT</span>
+        <button type="button" class="modal-close" data-close="modal-image-lightbox" aria-label="Tutup foto">&times;</button>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightbox-img" src="" alt="Foto pesan privat" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Sticker Creator Modal (Rev 10) -->
+  <div id="modal-sticker-creator" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="sticker-creator-title">
+    <div class="modal-backdrop"></div>
+    <div class="modal-card pixel-frame">
+      <div class="modal-header">
+        <div>
+          <span class="modal-kicker">CUSTOM STICKER</span>
+          <h3 id="sticker-creator-title">Buat Stiker Kustom</h3>
+        </div>
+        <button type="button" class="modal-close" data-close="modal-sticker-creator" aria-label="Tutup">&times;</button>
+      </div>
+      <div class="modal-body sticker-creator-body">
+        <p class="modal-intro">Pilih gambar dari perangkat. Gambar otomatis dipotong persegi (128x128) dan dikompresi ringan.</p>
+        <input type="file" id="input-custom-sticker-file" accept="image/*" class="field-input" />
+        <div id="custom-sticker-preview-wrap" class="custom-sticker-preview hidden">
+          <img id="custom-sticker-preview-img" src="" alt="Pratinjau stiker kustom" width="128" height="128" />
+        </div>
+        <div id="custom-sticker-error" class="inline-feedback error hidden" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="button button-dark" data-close="modal-sticker-creator">Batal</button>
+        <button type="button" class="button button-gold" id="btn-save-custom-sticker" disabled>Simpan &amp; Kirim</button>
+      </div>
     </div>
   </div>
 
@@ -1021,6 +1137,7 @@
   <div id="modal-victory" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="victory-modal-title">
     <div class="modal-backdrop"></div>
     <div class="modal-card victory-card pixel-frame">
+      <div id="victory-confetti" class="victory-confetti" aria-hidden="true"></div>
       <div class="victory-crown" aria-hidden="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"
           stroke-linejoin="round">

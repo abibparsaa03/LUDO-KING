@@ -9,6 +9,27 @@ service cloud.firestore {
       return isSignedIn() && request.auth.uid == uid;
     }
 
+    function hasAcceptedFriendRequest(u1, u2) {
+      let id1 = u1 + '_' + u2;
+      let id2 = u2 + '_' + u1;
+      return (
+        exists(/databases/$(database)/documents/friendRequests/$(id1)) &&
+        get(/databases/$(database)/documents/friendRequests/$(id1)).data.status == 'accepted' &&
+        get(/databases/$(database)/documents/friendRequests/$(id1)).data.fromUid == u1 &&
+        get(/databases/$(database)/documents/friendRequests/$(id1)).data.toUid == u2
+      ) || (
+        exists(/databases/$(database)/documents/friendRequests/$(id2)) &&
+        get(/databases/$(database)/documents/friendRequests/$(id2)).data.status == 'accepted' &&
+        get(/databases/$(database)/documents/friendRequests/$(id2)).data.fromUid == u2 &&
+        get(/databases/$(database)/documents/friendRequests/$(id2)).data.toUid == u1
+      );
+    }
+
+    function isConversationIdMember(convId) {
+      return convId.matches('^' + request.auth.uid + '_[^_]+$')
+        || convId.matches('^[^_]+_' + request.auth.uid + '$');
+    }
+
     // Profil pemain: publik untuk baca (pencarian teman & peringkat), hanya pemilik yang boleh tulis
     match /users/{uid} {
       allow read: if isSignedIn();
@@ -19,10 +40,16 @@ service cloud.firestore {
         && request.resource.data.username.size() <= 24;
       allow delete: if false;
 
+      // Celah 4 diperbaiki: hanya boleh dibuat/diubah jika ada friendRequest yang sudah diterima toUid.
+      // Unfriend tetap bisa dilakukan oleh kedua pihak.
       match /friends/{friendUid} {
         allow read: if isOwner(uid);
-        allow create, update: if isSignedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
-        allow delete: if isSignedIn() && (request.auth.uid == uid || request.auth.uid == friendUid);
+        allow create, update: if isSignedIn()
+          && uid != friendUid
+          && (request.auth.uid == uid || request.auth.uid == friendUid)
+          && hasAcceptedFriendRequest(uid, friendUid);
+        allow delete: if isSignedIn()
+          && (request.auth.uid == uid || request.auth.uid == friendUid);
       }
 
       match /matchHistory/{matchId} {
@@ -30,47 +57,98 @@ service cloud.firestore {
         allow create: if isOwner(uid);
         allow update, delete: if false;
       }
+
+      // Custom stickers milik pengguna (Spark-compatible compressed data URL <= 120 KB)
+      match /stickers/{stickerId} {
+        allow read: if isOwner(uid);
+        allow create: if isOwner(uid)
+          && request.resource.data.ownerUid == uid
+          && request.resource.data.dataUrl is string
+          && request.resource.data.dataUrl.size() >= 20
+          && request.resource.data.dataUrl.size() <= 120000;
+        allow update: if false;
+        allow delete: if isOwner(uid);
+      }
     }
 
-    // Permintaan pertemanan: hanya pengirim atau penerima yang boleh baca/kelola
+    // Celah 1 diperbaiki: hanya toUid yang boleh update; fromUid & toUid tidak boleh berubah
     match /friendRequests/{reqId} {
       allow read: if isSignedIn()
         && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
       allow create: if isSignedIn()
+        && reqId == request.resource.data.fromUid + '_' + request.resource.data.toUid
         && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid is string
         && request.resource.data.toUid != request.auth.uid
         && request.resource.data.status == 'pending';
       allow update: if isSignedIn()
-        && (resource.data.toUid == request.auth.uid || resource.data.fromUid == request.auth.uid);
+        && resource.data.toUid == request.auth.uid
+        && request.resource.data.fromUid == resource.data.fromUid
+        && request.resource.data.toUid == resource.data.toUid
+        && request.resource.data.status in ['accepted', 'rejected'];
       allow delete: if isSignedIn()
         && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
     }
 
-    // Peringkat (siap untuk agregasi global/mingguan/bulanan)
+    // Celah 2 diperbaiki: update wajib memastikan dokumen lama & baru sama-sama milik request.auth.uid
     match /leaderboard/{docId} {
       allow read: if isSignedIn();
-      allow write: if isSignedIn() && request.resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn()
+        && request.resource.data.uid == request.auth.uid;
+      allow update: if isSignedIn()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if false;
     }
 
-    // Persiapan P2: Private Chat (hanya 2 peserta yang boleh akses)
+    // Celah 3 & Revisi 2 diperbaiki:
+    // - allow get mendukung cek dokumen baru (resource == null) khusus pemilik conversationId deterministik
+    // - participants tidak boleh berubah saat update
     match /conversations/{conversationId} {
-      allow read: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow get: if isSignedIn() && (
+        (resource != null && request.auth.uid in resource.data.participants) ||
+        (resource == null && isConversationIdMember(conversationId))
+      );
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
       allow create: if isSignedIn()
         && request.resource.data.participants is list
         && request.resource.data.participants.size() == 2
+        && request.resource.data.participants[0] is string
+        && request.resource.data.participants[1] is string
+        && request.resource.data.participants[0] != request.resource.data.participants[1]
+        && conversationId == request.resource.data.participants[0] + '_' + request.resource.data.participants[1]
         && request.auth.uid in request.resource.data.participants;
-      allow update: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow update: if isSignedIn()
+        && request.auth.uid in resource.data.participants
+        && request.resource.data.participants == resource.data.participants;
+      allow delete: if false;
 
       match /messages/{messageId} {
         allow read: if isSignedIn()
+          && exists(/databases/$(database)/documents/conversations/$(conversationId))
           && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
         allow create: if isSignedIn()
+          && exists(/databases/$(database)/documents/conversations/$(conversationId))
           && request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants
           && request.resource.data.senderId == request.auth.uid
-          && request.resource.data.text is string
-          && request.resource.data.text.size() >= 1
-          && request.resource.data.text.size() <= 500;
+          && (
+            (!('type' in request.resource.data) || request.resource.data.type == 'text')
+              && request.resource.data.text is string
+              && request.resource.data.text.size() >= 1
+              && request.resource.data.text.size() <= 500
+            ||
+            request.resource.data.type == 'sticker'
+              && (
+                (request.resource.data.stickerId is string && request.resource.data.stickerId.size() >= 1 && request.resource.data.stickerId.size() <= 64)
+                ||
+                (request.resource.data.mediaData is string && request.resource.data.mediaData.size() >= 20 && request.resource.data.mediaData.size() <= 120000)
+              )
+            ||
+            request.resource.data.type in ['image', 'voice']
+              && request.resource.data.mediaData is string
+              && request.resource.data.mediaData.size() >= 20
+              && request.resource.data.mediaData.size() <= 350000
+          );
         allow update, delete: if false;
       }
     }

@@ -550,6 +550,13 @@ class SocialService {
       throw new Error('Cloud Firestore belum aktif.');
     }
     const now = Date.now();
+    const reqRef = this.fs.doc(this.db, 'friendRequests', req.id);
+    // 1. Tandai request sebagai accepted oleh toUid (wajib sebelum membuat doc friends sesuai firestore.rules)
+    await this.fs.updateDoc(reqRef, {
+      status: 'accepted',
+      acceptedAtMs: now,
+    });
+    // 2. Buat dokumen pertemanan dua arah setelah request berstatus accepted
     await Promise.all([
       this.fs.setDoc(this.fs.doc(this.db, 'users', fbService.uid, 'friends', req.fromUid), {
         uid: req.fromUid,
@@ -565,8 +572,9 @@ class SocialService {
         playerId: this.profile.playerId,
         since: now,
       }),
-      this.fs.deleteDoc(this.fs.doc(this.db, 'friendRequests', req.id)),
     ]);
+    // 3. Bersihkan request yang sudah selesai agar re-add di masa depan tetap bersih
+    await this.fs.deleteDoc(reqRef).catch(() => {});
   }
 
   async declineOrCancelRequest(reqId) {
@@ -653,15 +661,12 @@ class SocialService {
         lastReadAtMs: { [myUid]: now, [peerUid]: 0 },
       });
     } else {
-      await this.fs.setDoc(
-        convRef,
-        {
-          participantInfo,
-          [`unreadBy.${myUid}`]: 0,
-          [`lastReadAtMs.${myUid}`]: now,
-        },
-        { merge: true }
-      );
+      await this.fs.updateDoc(convRef, {
+        [`participantInfo.${myUid}`]: participantInfo[myUid],
+        [`participantInfo.${peerUid}`]: participantInfo[peerUid],
+        [`unreadBy.${myUid}`]: 0,
+        [`lastReadAtMs.${myUid}`]: now,
+      });
     }
 
     return convId;
@@ -706,26 +711,65 @@ class SocialService {
       .catch(() => {});
   }
 
-  async sendPrivateMessage(peerUser, rawText) {
-    const text = String(rawText || '').trim();
-    if (!text) throw new Error('Pesan tidak boleh kosong.');
-    if (text.length > 500) throw new Error('Pesan maksimal 500 karakter.');
+  async sendPrivateMessage(peerUser, payload) {
+    const isString = typeof payload === 'string';
+    const type = isString ? 'text' : payload?.type || 'text';
+    const text = String(isString ? payload : payload?.text || '').trim();
+    const mediaData = isString ? '' : String(payload?.mediaData || '');
+    const stickerId = isString ? '' : String(payload?.stickerId || '');
+    const durationSec = isString ? 0 : Number(payload?.durationSec) || 0;
+
+    let previewText = '';
+    const msgDoc = {
+      senderId: fbService.uid,
+      type,
+      createdAtMs: Date.now(),
+    };
+
+    if (type === 'text') {
+      if (!text) throw new Error('Pesan tidak boleh kosong.');
+      if (text.length > 500) throw new Error('Pesan maksimal 500 karakter.');
+      msgDoc.text = text;
+      previewText = text.slice(0, 120);
+    } else if (type === 'image') {
+      if (!mediaData || mediaData.length > 340000) {
+        throw new Error('Ukuran foto terlalu besar setelah kompresi.');
+      }
+      msgDoc.mediaData = mediaData;
+      msgDoc.text = text.slice(0, 200);
+      previewText = text ? `[Foto] ${text.slice(0, 80)}` : '[Foto]';
+    } else if (type === 'voice') {
+      if (!mediaData || mediaData.length > 340000) {
+        throw new Error('Durasi/ukuran pesan suara terlalu besar (maks 15 detik).');
+      }
+      msgDoc.mediaData = mediaData;
+      msgDoc.durationSec = Math.max(1, Math.min(20, Math.round(durationSec)));
+      previewText = `[Voice Note 0:${String(msgDoc.durationSec).padStart(2, '0')}]`;
+    } else if (type === 'sticker') {
+      if (stickerId) {
+        msgDoc.stickerId = stickerId;
+      } else if (mediaData && mediaData.length <= 118000) {
+        msgDoc.mediaData = mediaData;
+      } else {
+        throw new Error('Stiker tidak valid atau terlalu besar.');
+      }
+      previewText = '[Stiker]';
+    } else {
+      throw new Error('Jenis pesan tidak didukung.');
+    }
 
     const convId = await this.ensureConversation(peerUser);
     const myUid = fbService.uid;
     const peerUid = peerUser.uid;
-    const now = Date.now();
+    const now = msgDoc.createdAtMs;
+    msgDoc.senderId = myUid;
 
     const msgsRef = this.fs.collection(this.db, 'conversations', convId, 'messages');
-    await this.fs.addDoc(msgsRef, {
-      senderId: myUid,
-      text,
-      createdAtMs: now,
-    });
+    await this.fs.addDoc(msgsRef, msgDoc);
 
     const convRef = this.fs.doc(this.db, 'conversations', convId);
     await this.fs.updateDoc(convRef, {
-      lastMessage: text.slice(0, 120),
+      lastMessage: previewText,
       lastSenderId: myUid,
       lastMessageAtMs: now,
       [`unreadBy.${myUid}`]: 0,
@@ -734,6 +778,69 @@ class SocialService {
     });
 
     return convId;
+  }
+
+  // ==================== CUSTOM STICKERS (FIRESTORE + LOCAL CACHE) ====================
+  async loadCustomStickers() {
+    const localKey = `ludo_custom_stickers_${fbService.uid || 'local'}`;
+    let localList = [];
+    try {
+      const raw = localStorage.getItem(localKey);
+      if (raw) localList = JSON.parse(raw);
+    } catch {}
+
+    if (this.firestoreStatus !== 'ready' || !this.db || !fbService.uid) {
+      return Array.isArray(localList) ? localList : [];
+    }
+
+    try {
+      const colRef = this.fs.collection(this.db, 'users', fbService.uid, 'stickers');
+      const q = this.fs.query(colRef, this.fs.orderBy('createdAtMs', 'desc'), this.fs.limit(24));
+      const snap = await this.fs.getDocs(q);
+      const list = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      try {
+        localStorage.setItem(localKey, JSON.stringify(list));
+      } catch {}
+      return list;
+    } catch {
+      return Array.isArray(localList) ? localList : [];
+    }
+  }
+
+  async saveCustomSticker(dataUrl, label = 'Stiker Kustom') {
+    if (!dataUrl || dataUrl.length > 118000) {
+      throw new Error('Ukuran stiker kustom melebihi batas (maks ~90 KB).');
+    }
+    const id = `stk_${Date.now()}`;
+    const entry = {
+      id,
+      ownerUid: fbService.uid || 'local',
+      label: String(label || 'Stiker').slice(0, 24),
+      dataUrl,
+      createdAtMs: Date.now(),
+    };
+
+    if (this.firestoreStatus === 'ready' && this.db && fbService.uid) {
+      await this.fs.setDoc(this.fs.doc(this.db, 'users', fbService.uid, 'stickers', id), entry);
+    }
+    const localKey = `ludo_custom_stickers_${fbService.uid || 'local'}`;
+    try {
+      const prev = JSON.parse(localStorage.getItem(localKey) || '[]');
+      localStorage.setItem(localKey, JSON.stringify([entry, ...prev].slice(0, 24)));
+    } catch {}
+    return entry;
+  }
+
+  async deleteCustomSticker(stickerId) {
+    if (!stickerId) return;
+    if (this.firestoreStatus === 'ready' && this.db && fbService.uid) {
+      await this.fs.deleteDoc(this.fs.doc(this.db, 'users', fbService.uid, 'stickers', stickerId)).catch(() => {});
+    }
+    const localKey = `ludo_custom_stickers_${fbService.uid || 'local'}`;
+    try {
+      const prev = JSON.parse(localStorage.getItem(localKey) || '[]');
+      localStorage.setItem(localKey, JSON.stringify(prev.filter((s) => s.id !== stickerId)));
+    } catch {}
   }
 }
 
